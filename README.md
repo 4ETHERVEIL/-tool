@@ -116,7 +116,7 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
    - menjalankan `./gradlew assembleRelease --no-daemon`;
    - memverifikasi signature APK dengan `apksigner` (DN `CN=XenoraDev` + SHA-256 sertifikat);
    - mengunggah artifact **`xenora-tool-1.0.0-release-apk`** yang berisi `app-release.apk`;
-   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.0.0-release.apk`** di GitHub Release `v1.0.0` (`gh release upload --clobber`) dan memindahkan tag `v1.0.0` ke commit terbaru.
+   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.0.0-release.apk`** di GitHub Release `v1.0.0` (`gh release upload --clobber`), memperbarui judul + keterangan rilis dari daftar `FEATURES` di `core/ReleaseInfo.kt`, dan memindahkan tag `v1.0.0` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
 5. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
 > Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.

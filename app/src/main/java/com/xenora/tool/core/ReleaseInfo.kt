@@ -4,8 +4,9 @@ package com.xenora.tool.core
  * Feature list shown in the in-app About dialog.
  *
  * The app declares no INTERNET permission, so release notes are bundled in the
- * APK instead of fetched. Keep [FEATURES] in sync with the GitHub Release
- * description for the current version whenever an update ships.
+ * APK instead of fetched. The GitHub Actions publish step reads [FEATURES] to
+ * generate the GitHub Release description automatically, so updating this list
+ * updates both the in-app About dialog and the release notes.
  */
 object ReleaseInfo {
     val FEATURES: List<String> = listOf(

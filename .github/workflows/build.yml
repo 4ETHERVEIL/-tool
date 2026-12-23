@@ -143,8 +143,36 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          TAG="v${VERSION}"
           APK=app/build/outputs/apk/release/app-release.apk
-          cp "$APK" "$RUNNER_TEMP/xenora-tool-1.0.0-release.apk"
-          gh release upload v1.0.0 "$RUNNER_TEMP/xenora-tool-1.0.0-release.apk" --clobber
-          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/v1.0.0" \
-            -f sha="${GITHUB_SHA}" -F force=true
+          ASSET="$RUNNER_TEMP/xenora-tool-${VERSION}-release.apk"
+          cp "$APK" "$ASSET"
+          python3 - "$VERSION" > "$RUNNER_TEMP/release-notes.md" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          version = sys.argv[1]
+          src = pathlib.Path("app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt").read_text(encoding="utf-8")
+          match = re.search(r"val FEATURES[^=]*=\s*listOf\((.*?)\n\s*\)", src, re.S)
+          block = match.group(1) if match else ""
+          features = [
+              m.group(1).replace('\\"', '"').replace("\\\\", "\\")
+              for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', block)
+          ]
+          print(f"Xenora Tool {version} — fitur:\n")
+          for feature in features:
+              print(f"- {feature}")
+          PY
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+            gh release edit "$TAG" --title "Xenora Tool ${VERSION}" --notes-file "$RUNNER_TEMP/release-notes.md"
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
+              -f sha="${GITHUB_SHA}" -F force=true
+          else
+            gh release create "$TAG" "$ASSET" \
+              --title "Xenora Tool ${VERSION}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target "${GITHUB_SHA}"
+          fi
