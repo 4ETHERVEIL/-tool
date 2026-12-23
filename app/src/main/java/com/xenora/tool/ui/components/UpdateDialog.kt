@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenora.tool.BuildConfig
+import com.xenora.tool.core.ReleaseInfo
 import com.xenora.tool.core.UpdateInfo
 import com.xenora.tool.core.UpdatePhase
 import com.xenora.tool.ui.XenoraViewModel
@@ -160,10 +161,11 @@ private fun AvailableBody(info: UpdateInfo) {
         fontSize = 12.sp,
         lineHeight = 18.sp,
     )
-    if (info.notes.isNotBlank()) {
+    val highlights = conciseUpdateNotes(info)
+    if (highlights.isNotEmpty()) {
         Spacer(Modifier.height(13.dp))
         Text(
-            text = "CATATAN RILIS",
+            text = "RINGKASAN UPDATE",
             color = XenoraColors.TextTertiary,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
@@ -172,7 +174,7 @@ private fun AvailableBody(info: UpdateInfo) {
         Spacer(Modifier.height(6.dp))
         val shape = RoundedCornerShape(14.dp)
         Text(
-            text = info.notes,
+            text = highlights.joinToString("\n") { "• $it" },
             color = XenoraColors.TextSecondary,
             fontSize = 11.sp,
             lineHeight = 16.sp,
@@ -184,6 +186,26 @@ private fun AvailableBody(info: UpdateInfo) {
                 .padding(horizontal = 11.dp, vertical = 10.dp),
         )
     }
+}
+
+/** Keeps update notes short: at most four essential points, never a full changelog. */
+private fun conciseUpdateNotes(info: UpdateInfo): List<String> {
+    val bulletPrefixes = listOf("- ", "* ", "• ")
+    val bullets = info.notes.lineSequence()
+        .map { it.trim() }
+        .filter { line -> bulletPrefixes.any { line.startsWith(it) } }
+        .map { line -> line.drop(2).trim() }
+        .filter { it.isNotEmpty() }
+        .take(4)
+        .toList()
+    if (bullets.isNotEmpty()) return bullets
+
+    val plainLines = info.notes.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.endsWith(":") }
+        .take(4)
+        .toList()
+    return plainLines.ifEmpty { ReleaseInfo.UPDATE_HIGHLIGHTS.take(4) }
 }
 
 @Composable

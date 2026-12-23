@@ -1,13 +1,17 @@
 package com.xenora.tool.core
 
 /**
- * Feature list shown in the in-app About dialog. The GitHub Actions publish
- * step reads [FEATURES] to generate the GitHub Release description
- * automatically, so updating this list updates both the in-app About dialog
- * and the release notes. In-app update checks fetch this release metadata
- * from GitHub and download the APK directly inside the app.
+ * Feature list shown in the in-app About dialog. [UPDATE_HIGHLIGHTS] is the
+ * short summary used for in-app update dialogs and generated release notes,
+ * so users only see the essential points when an update is available.
  */
 object ReleaseInfo {
+    val UPDATE_HIGHLIGHTS: List<String> = listOf(
+        "Video splash dan banner Studio kembali tampil",
+        "Proteksi anti-tamper dan obfuscation R8",
+        "Update langsung di dalam aplikasi",
+    )
+
     val FEATURES: List<String> = listOf(
         "Unpack PAK (PAK Tencent/PUBG-style v5–v14, kompresi zstd/zlib, enkripsi AES/SM4/ZUC)",
         "Repack PAK dengan verifikasi otomatis",

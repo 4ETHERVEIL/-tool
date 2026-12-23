@@ -123,7 +123,7 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
    - memverifikasi resource wajib ada di APK (`raw/splash_video`, `raw/studio_video`, `drawable/ic_xenora_x`, dan minimal 2 file `.mp4`);
    - memverifikasi APK yang sama dengan perintah native `verify --apk` (host build);
    - mengunggah artifact **`xenora-tool-1.1.3-release-apk`** yang berisi `app-release.apk`;
-   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.1.3-release.apk`** di GitHub Release `v1.1.3` (`gh release upload --clobber`), memperbarui judul + keterangan rilis dari daftar `FEATURES` di `core/ReleaseInfo.kt`, dan memindahkan tag `v1.1.3` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
+   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.1.3-release.apk`** di GitHub Release `v1.1.3` (`gh release upload --clobber`), memperbarui judul + keterangan rilis ringkas dari daftar `UPDATE_HIGHLIGHTS` di `core/ReleaseInfo.kt`, dan memindahkan tag `v1.1.3` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
 5. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
 > Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.
@@ -159,7 +159,7 @@ Unit test JVM: `./gradlew testDebugUnitTest`.
 ## Kustomisasi sebelum build
 
 - **Link Owner / Community** — edit `app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
-- **Daftar fitur About** — edit `app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES`). Samakan isinya dengan catatan Release GitHub setiap kali versi baru dirilis; About membaca daftar ini dari dalam APK, sedangkan cek update memakai GitHub API hanya untuk metadata rilis dan URL APK.
+- **Daftar fitur About & ringkasan update** — edit `app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES` untuk About, `UPDATE_HIGHLIGHTS` untuk ringkasan dialog update dan keterangan rilis GitHub yang singkat).
 - **Nama aplikasi** — `app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
 - **Versi** — `versionName = "1.1.3"` di `app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `app/build.gradle.kts` dan `namespace`.

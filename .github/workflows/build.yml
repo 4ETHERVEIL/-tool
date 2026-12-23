@@ -173,15 +173,19 @@ jobs:
 
           version = sys.argv[1]
           src = pathlib.Path("app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt").read_text(encoding="utf-8")
-          match = re.search(r"val FEATURES[^=]*=\s*listOf\((.*?)\n\s*\)", src, re.S)
-          block = match.group(1) if match else ""
-          features = [
-              m.group(1).replace('\\"', '"').replace("\\\\", "\\")
-              for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', block)
-          ]
-          print(f"Xenora Tool {version} — fitur:\n")
-          for feature in features:
-              print(f"- {feature}")
+
+          def read_list(name):
+              match = re.search(rf"val {name}[^=]*=\s*listOf\((.*?)\n\s*\)", src, re.S)
+              block = match.group(1) if match else ""
+              return [
+                  m.group(1).replace('\\"', '"').replace("\\\\", "\\")
+                  for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', block)
+              ]
+
+          items = (read_list("UPDATE_HIGHLIGHTS") or read_list("FEATURES"))[:4]
+          print(f"Xenora Tool {version}\n")
+          for item in items:
+              print(f"- {item}")
           PY
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ASSET" --clobber
