@@ -37,8 +37,8 @@ android {
         applicationId = "com.xenora.tool"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.2-beta"
+        versionCode = 5
+        versionName = "1.1.3"
 
         ndk {
             // The native engine is built for these ABIs by scripts/build-engine.sh.
@@ -59,12 +59,14 @@ android {
 
     buildTypes {
         debug {
-            // Keep the exact 1.1.2-beta version and com.xenora.tool application id.
+            // Keep the exact 1.1.3 version and com.xenora.tool application id.
         }
         release {
-            // Obfuscate Kotlin/Java code with R8 and shrink unused resources.
+            // Obfuscate Kotlin/Java code with R8. Resource shrinking is disabled:
+            // R8 folds R.raw video IDs into URI strings, which makes the resource
+            // shrinker drop splash_video and studio_video from release APKs.
             isMinifyEnabled = true
-            isShrinkResources = true
+            isShrinkResources = false
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

@@ -17,6 +17,7 @@ object ReleaseInfo {
         "Files: ORIGINAL WORKSPACE + browser dua panel dengan breadcrumb",
         "Editor teks bawaan, import file, activity log, dan manajemen penyimpanan",
         "Splash screen video layar penuh (tidak dapat dilewati) dan ikon aplikasi X tanpa lingkaran",
+        "Perbaikan 1.1.3: video splash dan video banner Studio kembali tampil di build release (resource video tidak lagi terhapus saat build)",
         "Menu Studio: tampilan awal berisi video banner di atas Choose a tool, PAK Tool, Lua Tool, Workspace snapshot, dan Community; klik tool langsung membuka tampilan Unpack/Repack atau Decompile/Compile dengan Guided flow dan Workspace snapshot",
         "Akses storage wajib diaktifkan saat pertama kali sebelum masuk aplikasi",
         "Update otomatis: cek versi terbaru saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
