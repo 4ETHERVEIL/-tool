@@ -6,7 +6,7 @@ Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent
 - **Files** — workspace `ORIGINAL WORKSPACE` + browser dua panel untuk enam folder `/storage/emulated/0/XENORA/`.
 - **Settings** — kontrol akses storage, diagnostik engine, activity record, preferensi pemrosesan, dan info versi.
 
-Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di GitHub Actions (atau secara lokal) dengan nama tetap `app-debug.apk`, `applicationId com.xenora.tool`, dan `versionName 1.0.0` tanpa suffix debug.
+Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.0.0`.
 
 ---
 
@@ -65,7 +65,7 @@ engine/                   Workspace Rust (native engine)
   vendor/unluac/          unluac-rs (MIT, di-patch lokal)
   third_party/lua-5.3.6/  Source Lua 5.3.6 (MIT) + lua_shim.c
 scripts/build-engine.sh   Cross-compile engine → jniLibs/<abi>/libxenora_engine.so
-.github/workflows/build.yml  CI: test engine → build .so → assembleDebug → upload APK
+.github/workflows/build.yml  CI: test engine → build .so → assembleRelease (signed) → verify → upload APK
 ```
 
 - Engine dibangun sebagai **executable PIE** untuk `arm64-v8a` dan `x86_64`, lalu dikemas sebagai `libxenora_engine.so` (`extractNativeLibs=true`, `useLegacyPackaging=true`). Kotlin menjalankannya lewat `ProcessBuilder` dari `applicationInfo.nativeLibraryDir`.
@@ -99,16 +99,23 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
 ## Build lewat GitHub Actions (disarankan)
 
 1. Buat repo baru di GitHub, lalu unggah seluruh isi folder proyek ini ke branch `main` (pastikan folder `.github/`, `gradle/`, `gradlew`, `scripts/`, `engine/`, dan `app/` ikut terunggah).
-2. Buka tab **Actions** → workflow **Build Xenora Tool APK** berjalan otomatis pada push/PR, atau klik **Run workflow** (`workflow_dispatch`).
-3. Workflow akan:
+2. Tambahkan **Repository secrets** (Settings → Secrets and variables → Actions) untuk signing release:
+   - `XENORA_KEYSTORE_BASE64` — isi file keystore `.jks` yang di-encode base64 (`base64 -w0 keystore/xenora-release.jks`);
+   - `XENORA_KEYSTORE_PASSWORD` — password store keystore;
+   - `XENORA_KEY_ALIAS` — alias key (`xenora`);
+   - `XENORA_KEY_PASSWORD` — password key.
+3. Buka tab **Actions** → workflow **Build Xenora Tool APK** berjalan otomatis pada push/PR, atau klik **Run workflow** (`workflow_dispatch`).
+4. Workflow akan:
    - memasang JDK 17, Android SDK (platform 35, build-tools 35.0.0, NDK 27.2.12479018), dan Rust stable + target `aarch64-linux-android`, `x86_64-linux-android`;
    - menjalankan `cargo test -p xenora-engine`;
    - menjalankan `bash scripts/build-engine.sh` untuk menghasilkan `app/src/main/jniLibs/arm64-v8a/libxenora_engine.so` dan `app/src/main/jniLibs/x86_64/libxenora_engine.so`;
-   - menjalankan `./gradlew assembleDebug --no-daemon`;
-   - mengunggah artifact **`xenora-tool-1.0.0-debug-apk`** yang berisi `app-debug.apk`.
-4. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-debug.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64.
+   - mendekode keystore dari secret ke `keystore/xenora-release.jks` (tidak pernah di-commit);
+   - menjalankan `./gradlew assembleRelease --no-daemon`;
+   - memverifikasi signature APK dengan `apksigner` (DN `CN=XenoraDev` + SHA-256 sertifikat);
+   - mengunggah artifact **`xenora-tool-1.0.0-release-apk`** yang berisi `app-release.apk`.
+5. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
-> Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`scripts/build-engine.sh`.
+> Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.
 
 ### Build lokal
 
@@ -124,13 +131,15 @@ cd engine && cargo test -p xenora-engine -- --nocapture && cd ..
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
 bash scripts/build-engine.sh
 
-# 3. Bangun APK
+# 3. Bangun APK release bertanda tangan
 chmod +x gradlew
-./gradlew assembleDebug
-# hasil: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease
+# hasil: app/build/outputs/apk/release/app-release.apk
 ```
 
-Jika izin execute hilang setelah mengunggah lewat web GitHub, gunakan `bash ./gradlew assembleDebug` (workflow Actions sudah mengatur `chmod +x` otomatis).
+Untuk build lokal, buat `keystore.properties` di root proyek (sudah di-ignore git) dengan isi `storeFile`, `storePassword`, `keyAlias`, `keyPassword`; atau set environment variable `XENORA_KEYSTORE_PATH`, `XENORA_KEYSTORE_PASSWORD`, `XENORA_KEY_ALIAS`, `XENORA_KEY_PASSWORD`. Tanpa konfigurasi tersebut, `assembleRelease` tetap jalan tetapi menghasilkan APK tanpa signature. Build debug tetap tersedia lewat `./gradlew assembleDebug`.
+
+Jika izin execute hilang setelah mengunggah lewat web GitHub, gunakan `bash ./gradlew assembleRelease` (workflow Actions sudah mengatur `chmod +x` otomatis).
 
 Unit test JVM: `./gradlew testDebugUnitTest`.
 

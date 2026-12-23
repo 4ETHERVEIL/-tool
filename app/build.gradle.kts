@@ -1,8 +1,33 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Release signing: environment variables (CI / GitHub Actions secrets) take
+// precedence over an optional local keystore.properties in the project root.
+// Both are git-ignored; the keystore itself is never committed.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun signingSetting(envName: String, propertyName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+
+val releaseKeystorePath = signingSetting("XENORA_KEYSTORE_PATH", "storeFile")
+val releaseKeystorePassword = signingSetting("XENORA_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingSetting("XENORA_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingSetting("XENORA_KEY_PASSWORD", "keyPassword")
+val hasReleaseSigning = releaseKeystorePath != null &&
+    releaseKeystorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
     namespace = "com.xenora.tool"
@@ -21,6 +46,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Keep the exact 1.0.0 version and com.xenora.tool application id.
@@ -28,6 +64,9 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

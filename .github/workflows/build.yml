@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Engine + Debug APK
+    name: Engine + Signed Release APK
     runs-on: ubuntu-latest
     timeout-minutes: 75
 
@@ -89,15 +89,50 @@ jobs:
           ls -la app/src/main/jniLibs/arm64-v8a/libxenora_engine.so app/src/main/jniLibs/x86_64/libxenora_engine.so
           file app/src/main/jniLibs/arm64-v8a/libxenora_engine.so app/src/main/jniLibs/x86_64/libxenora_engine.so
 
-      - name: Assemble debug APK
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.XENORA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.XENORA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.XENORA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.XENORA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Repository secret for $name is missing. Add the XENORA_* signing secrets before building."
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ]
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > keystore/xenora-release.jks
+          chmod 600 keystore/xenora-release.jks
+          ls -la keystore/xenora-release.jks
+
+      - name: Assemble signed release APK
+        env:
+          XENORA_KEYSTORE_PATH: ${{ github.workspace }}/keystore/xenora-release.jks
+          XENORA_KEYSTORE_PASSWORD: ${{ secrets.XENORA_KEYSTORE_PASSWORD }}
+          XENORA_KEY_ALIAS: ${{ secrets.XENORA_KEY_ALIAS }}
+          XENORA_KEY_PASSWORD: ${{ secrets.XENORA_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Upload debug APK
+      - name: Verify signed release APK
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          APKSIGNER="${ANDROID_SDK_ROOT}/build-tools/35.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apksigner.txt"
+          grep -q "CN=XenoraDev" "$RUNNER_TEMP/apksigner.txt"
+          grep -qi "ca8a150e2f1554a34d4f977fe00ca3fb45e0f9e1eb2c6fbbc8deaa90d588fe9e" "$RUNNER_TEMP/apksigner.txt"
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: xenora-tool-1.0.0-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: xenora-tool-1.0.0-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
