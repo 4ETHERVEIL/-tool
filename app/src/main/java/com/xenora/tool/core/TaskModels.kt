@@ -32,6 +32,20 @@ enum class TaskType(
     ),
 }
 
+/** Top-level tool picked on the Studio start screen. */
+enum class ToolGroup(
+    val label: String,
+    val subtitle: String,
+    val tasks: List<TaskType>,
+) {
+    PAK("PAK Tool", "Unpack & Repack", listOf(TaskType.UNPACK, TaskType.REPACK)),
+    LUA("Lua Tool", "Decompile & Compile", listOf(TaskType.DECOMPILE, TaskType.COMPILE));
+
+    companion object {
+        fun of(task: TaskType): ToolGroup = if (task in PAK.tasks) PAK else LUA
+    }
+}
+
 enum class MainTab(val label: String) {
     STUDIO("Studio"),
     FILES("Files"),

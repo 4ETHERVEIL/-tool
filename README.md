@@ -4,7 +4,7 @@
 
 Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
 
-- **Studio** — 4 tugas nyata yang dikelompokkan: **PAK Tool** (Unpack PAK, Repack PAK) dan **Lua Tool** (Decompile Lua, Compile Lua). Tombol speaker dan settings di header sudah dihapus; Settings tetap diakses lewat bottom navigation.
+- **Studio** — tampilan awal hanya menampilkan **PAK Tool** dan **Lua Tool**; klik salah satu langsung membuka tampilan tool tersebut (PAK Tool: Unpack PAK & Repack PAK, Lua Tool: Decompile Lua & Compile Lua) tanpa menu tambahan. Tombol speaker dan settings di header sudah dihapus; Settings tetap diakses lewat bottom navigation.
 - **Files** — workspace `ORIGINAL WORKSPACE` + browser dua panel untuk enam folder `/storage/emulated/0/XENORA/`.
 - **Settings** — diagnostik engine, activity record, preferensi pemrosesan, cek update manual, dan info versi.
 

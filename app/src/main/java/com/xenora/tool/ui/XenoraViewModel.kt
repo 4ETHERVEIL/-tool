@@ -34,6 +34,7 @@ import com.xenora.tool.core.StorageSpace
 import com.xenora.tool.core.TaskPhase
 import com.xenora.tool.core.TaskRunState
 import com.xenora.tool.core.TaskType
+import com.xenora.tool.core.ToolGroup
 import com.xenora.tool.core.UnpackedInfo
 import com.xenora.tool.core.UnpackedPak
 import com.xenora.tool.core.UpdateInfo
@@ -64,6 +65,8 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     // Navigation
     var activeTab by mutableStateOf(MainTab.STUDIO)
     var activeTask by mutableStateOf(TaskType.UNPACK)
+    var studioGroup by mutableStateOf<ToolGroup?>(null)
+        private set
     var showWorkspaceBrowser by mutableStateOf(false)
     var browserRelativePath by mutableStateOf("")
     var filesSegment by mutableStateOf(0) // 0 = Inputs, 1 = Results
@@ -132,6 +135,8 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
 
     private var taskJob: Job? = null
     private var importJob: Job? = null
+    private var lastPakTask = TaskType.UNPACK
+    private var lastLuaTask = TaskType.DECOMPILE
     private var updateJob: Job? = null
     private var updateJobId = 0
     private var installResumeArmed = false
@@ -206,12 +211,31 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     // ---------------------------------------------------------------------
 
     fun selectTab(tab: MainTab) {
+        // Re-tapping Studio while already there returns to the tool chooser.
+        if (tab == MainTab.STUDIO && activeTab == MainTab.STUDIO) studioGroup = null
         activeTab = tab
         if (tab != MainTab.FILES) showWorkspaceBrowser = false
     }
 
+    /** Opens a tool's dedicated Studio view, restoring its last selected task. */
+    fun openToolGroup(group: ToolGroup) {
+        studioGroup = group
+        activeTask = if (group == ToolGroup.PAK) lastPakTask else lastLuaTask
+    }
+
+    fun closeToolGroup() {
+        studioGroup = null
+    }
+
     fun selectTask(task: TaskType) {
         activeTask = task
+        if (task in ToolGroup.PAK.tasks) lastPakTask = task else lastLuaTask = task
+    }
+
+    /** Jumps to a task that is currently running, including its tool view. */
+    fun openTask(task: TaskType) {
+        selectTask(task)
+        studioGroup = ToolGroup.of(task)
     }
 
     fun openWorkspaceBrowser(relativePath: String = "") {

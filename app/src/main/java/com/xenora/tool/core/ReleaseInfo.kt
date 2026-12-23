@@ -17,7 +17,7 @@ object ReleaseInfo {
         "Files: ORIGINAL WORKSPACE + browser dua panel dengan breadcrumb",
         "Editor teks bawaan, import file, activity log, dan manajemen penyimpanan",
         "Splash screen video layar penuh (tidak dapat dilewati) dan ikon aplikasi X tanpa lingkaran",
-        "Menu Studio dikelompokkan: PAK Tool (Unpack/Repack) dan Lua Tool (Decompile/Compile)",
+        "Menu Studio: tampilan awal hanya PAK Tool dan Lua Tool; klik langsung membuka tampilan Unpack/Repack atau Decompile/Compile",
         "Akses storage wajib diaktifkan saat pertama kali sebelum masuk aplikasi",
         "Update otomatis: cek rilis GitHub saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",

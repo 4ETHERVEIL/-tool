@@ -1,5 +1,6 @@
 package com.xenora.tool.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,10 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -45,11 +48,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +63,7 @@ import com.xenora.tool.core.EngineStatus
 import com.xenora.tool.core.TaskPhase
 import com.xenora.tool.core.TaskRunState
 import com.xenora.tool.core.TaskType
+import com.xenora.tool.core.ToolGroup
 import com.xenora.tool.core.WorkspacePaths
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.components.BodyText
@@ -91,19 +90,25 @@ fun StudioScreen(
     onOpenUrl: (String) -> Unit,
     onOpenAbout: () -> Unit,
 ) {
-    var selectedGroup by remember { mutableStateOf(TaskGroup.of(viewModel.activeTask)) }
-    var lastPakTask by remember {
-        mutableStateOf(if (viewModel.activeTask in TaskGroup.PAK.tasks) viewModel.activeTask else TaskType.UNPACK)
+    val group = viewModel.studioGroup
+    if (group == null) {
+        ToolChooserScreen(viewModel = viewModel)
+    } else {
+        ToolWorkspaceScreen(
+            viewModel = viewModel,
+            group = group,
+            onImport = onImport,
+            onOpenBrowser = onOpenBrowser,
+            onOpenUrl = onOpenUrl,
+            onOpenAbout = onOpenAbout,
+        )
+        BackHandler { viewModel.closeToolGroup() }
     }
-    var lastLuaTask by remember {
-        mutableStateOf(if (viewModel.activeTask in TaskGroup.LUA.tasks) viewModel.activeTask else TaskType.DECOMPILE)
-    }
-    LaunchedEffect(viewModel.activeTask) {
-        val task = viewModel.activeTask
-        selectedGroup = TaskGroup.of(task)
-        if (task in TaskGroup.PAK.tasks) lastPakTask = task else lastLuaTask = task
-    }
+}
 
+/** Studio start screen: only the PAK Tool and Lua Tool choices. */
+@Composable
+private fun ToolChooserScreen(viewModel: XenoraViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -127,32 +132,66 @@ fun StudioScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        // Tool groups: PAK Tool (Unpack/Repack) and Lua Tool (Decompile/Compile)
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TaskGroup.entries.forEach { group ->
+            ToolGroup.entries.forEach { toolGroup ->
                 ToolGroupCard(
-                    group = group,
-                    selected = selectedGroup == group,
-                    onClick = {
-                        selectedGroup = group
-                        val target = if (group == TaskGroup.PAK) lastPakTask else lastLuaTask
-                        if (viewModel.activeTask != target) viewModel.selectTask(target)
-                    },
+                    group = toolGroup,
+                    onClick = { viewModel.openToolGroup(toolGroup) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+    }
+}
 
-        // Tasks inside the selected group
+/** Dedicated view for one tool. Its task cards and task runner follow the selected tool. */
+@Composable
+private fun ToolWorkspaceScreen(
+    viewModel: XenoraViewModel,
+    group: ToolGroup,
+    onImport: (String) -> Unit,
+    onOpenBrowser: (String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(XenoraColors.Ink)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            SquareIconButton(
+                icon = Icons.Rounded.ArrowBack,
+                contentDescription = "Back to tools",
+                onClick = viewModel::closeToolGroup,
+                size = 40,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Kicker(group.subtitle)
+                Spacer(Modifier.height(5.dp))
+                ScreenTitle(group.label)
+            }
+            Spacer(Modifier.width(10.dp))
+            SecondaryButton(
+                text = "Options",
+                onClick = { viewModel.showOptionsSheet = true },
+                icon = Icons.Rounded.Tune,
+                compact = true,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            selectedGroup.tasks.forEach { task ->
+            group.tasks.forEach { task ->
                 TaskPickCard(
                     task = task,
                     selected = viewModel.activeTask == task,
@@ -197,7 +236,7 @@ fun StudioScreen(
                     Spacer(Modifier.width(8.dp))
                     SecondaryButton(
                         text = "View",
-                        onClick = { viewModel.selectTask(runningTask) },
+                        onClick = { viewModel.openTask(runningTask) },
                         compact = true,
                     )
                 }
@@ -220,30 +259,15 @@ fun StudioScreen(
     }
 }
 
-private enum class TaskGroup(
-    val label: String,
-    val subtitle: String,
-    val tasks: List<TaskType>,
-) {
-    PAK("PAK Tool", "Unpack & Repack", listOf(TaskType.UNPACK, TaskType.REPACK)),
-    LUA("Lua Tool", "Decompile & Compile", listOf(TaskType.DECOMPILE, TaskType.COMPILE));
-
-    companion object {
-        fun of(task: TaskType): TaskGroup = if (task in PAK.tasks) PAK else LUA
-    }
-}
-
 @Composable
 private fun ToolGroupCard(
-    group: TaskGroup,
-    selected: Boolean,
+    group: ToolGroup,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     XenoraCard(
         modifier = modifier,
         onClick = onClick,
-        selected = selected,
         contentPadding = PaddingValues(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -251,22 +275,22 @@ private fun ToolGroupCard(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) XenoraColors.Cyan.copy(alpha = 0.12f) else XenoraColors.SurfaceRaised),
+                    .background(XenoraColors.Cyan.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (group == TaskGroup.PAK) Icons.Rounded.Storage else Icons.Rounded.DataObject,
+                    imageVector = if (group == ToolGroup.PAK) Icons.Rounded.Storage else Icons.Rounded.DataObject,
                     contentDescription = null,
-                    tint = if (selected) XenoraColors.Cyan else XenoraColors.TextSecondary,
+                    tint = XenoraColors.Cyan,
                     modifier = Modifier.size(16.dp),
                 )
             }
             Spacer(Modifier.weight(1f))
-            MonoText(
-                text = "${group.tasks.size} tools",
-                color = if (selected) XenoraColors.Cyan else XenoraColors.TextTertiary,
-                fontSize = 9,
-                fontWeight = FontWeight.Bold,
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = XenoraColors.TextTertiary,
+                modifier = Modifier.size(18.dp),
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -279,7 +303,7 @@ private fun ToolGroupCard(
         Spacer(Modifier.height(3.dp))
         Text(
             text = group.subtitle,
-            color = if (selected) XenoraColors.CyanSoft else XenoraColors.TextSecondary,
+            color = XenoraColors.TextSecondary,
             fontSize = 11.sp,
             lineHeight = 15.sp,
         )
