@@ -81,7 +81,7 @@ fun TamperDetectedScreen(onClose: () -> Unit) {
             )
             Spacer(Modifier.height(10.dp))
             BodyText(
-                text = "Xenora Tool menolak berjalan karena tanda tangan atau isi aplikasi tidak cocok dengan rilis resmi. Pasang kembali APK resmi Xenora Tool.",
+                text = "Xenora tool menolak berjalan karena aplikasi ini telah di modifikasi, Tolong gunakan aplikasi resmi kami, Dan pasang ulang aplikasi resmi Xenora tool.",
                 color = XenoraColors.TextSecondary,
                 fontSize = 13,
                 lineHeight = 19,
