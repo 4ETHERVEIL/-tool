@@ -13,10 +13,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -24,6 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
+import com.xenora.tool.ui.screens.SplashVideoScreen
 import com.xenora.tool.ui.theme.XenoraTheme
 
 class MainActivity : ComponentActivity() {
@@ -38,103 +41,115 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             XenoraTheme {
-                val context = LocalContext.current
-                var pendingImportFolder by remember { mutableStateOf<String?>(null) }
-
-                val importLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.OpenMultipleDocuments(),
-                ) { uris ->
-                    val folder = pendingImportFolder
-                    if (folder != null && uris.isNotEmpty()) {
-                        viewModel.importUris(uris, folder)
-                    }
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+                if (showSplash) {
+                    SplashVideoScreen(onFinished = { showSplash = false })
+                } else {
+                    XenoraMainContent(viewModel = viewModel)
                 }
-
-                val exportLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.CreateDocument("application/json"),
-                ) { uri ->
-                    if (uri != null) viewModel.exportActivityLog(uri)
-                }
-
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.RequestPermission(),
-                ) {
-                    viewModel.refreshStorageAndWorkspace()
-                }
-
-                val lifecycleOwner = LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            viewModel.refreshStorageAndWorkspace()
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-                }
-
-                XenoraApp(
-                    viewModel = viewModel,
-                    onPickFiles = { folder ->
-                        pendingImportFolder = folder
-                        // "*/*" lets providers expose .pak / .luac files that are
-                        // often typed as application/octet-stream. Extension
-                        // validation happens in WorkspaceRepository.importUri.
-                        importLauncher.launch(arrayOf("*/*"))
-                    },
-                    onRequestStorage = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            val direct = runCatching {
-                                startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:$packageName"),
-                                    )
-                                )
-                            }.isSuccess
-                            if (!direct) {
-                                runCatching {
-                                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                                }.onFailure {
-                                    viewModel.notify("Cannot open storage access settings on this device.")
-                                }
-                            }
-                        } else {
-                            permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        }
-                    },
-                    onExportLog = {
-                        exportLauncher.launch("xenora-activity-log.json")
-                    },
-                    onOpenUrl = { url ->
-                        runCatching {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        }.onFailure {
-                            viewModel.notify("No browser is available to open this link.")
-                        }
-                    },
-                    onShare = { file ->
-                        val intent = viewModel.buildShareIntent(file)
-                        if (intent == null) {
-                            viewModel.notify("Cannot prepare ${file.name} for sharing.")
-                        } else {
-                            runCatching { startActivity(intent) }.onFailure {
-                                viewModel.notify("Nothing is available to share with.")
-                            }
-                        }
-                    },
-                    onView = { file ->
-                        val intent = viewModel.buildViewIntent(file)
-                        if (intent == null) {
-                            viewModel.notify("Cannot prepare ${file.name} to open.")
-                        } else {
-                            runCatching { startActivity(Intent.createChooser(intent, "Open ${file.name}")) }.onFailure {
-                                viewModel.notify("No app can open ${file.name}.")
-                            }
-                        }
-                    },
-                )
             }
         }
     }
+}
+
+@Composable
+private fun XenoraMainContent(viewModel: XenoraViewModel) {
+    val context = LocalContext.current
+    var pendingImportFolder by remember { mutableStateOf<String?>(null) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        val folder = pendingImportFolder
+        if (folder != null && uris.isNotEmpty()) {
+            viewModel.importUris(uris, folder)
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) viewModel.exportActivityLog(uri)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.refreshStorageAndWorkspace()
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshStorageAndWorkspace()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    XenoraApp(
+        viewModel = viewModel,
+        onPickFiles = { folder ->
+            pendingImportFolder = folder
+            // "*/*" lets providers expose .pak / .luac files that are
+            // often typed as application/octet-stream. Extension
+            // validation happens in WorkspaceRepository.importUri.
+            importLauncher.launch(arrayOf("*/*"))
+        },
+        onRequestStorage = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val direct = runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                    )
+                }.isSuccess
+                if (!direct) {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }.onFailure {
+                        viewModel.notify("Cannot open storage access settings on this device.")
+                    }
+                }
+            } else {
+                permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        },
+        onExportLog = {
+            exportLauncher.launch("xenora-activity-log.json")
+        },
+        onOpenUrl = { url ->
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }.onFailure {
+                viewModel.notify("No browser is available to open this link.")
+            }
+        },
+        onShare = { file ->
+            val intent = viewModel.buildShareIntent(file)
+            if (intent == null) {
+                viewModel.notify("Cannot prepare ${file.name} for sharing.")
+            } else {
+                runCatching { context.startActivity(intent) }.onFailure {
+                    viewModel.notify("Nothing is available to share with.")
+                }
+            }
+        },
+        onView = { file ->
+            val intent = viewModel.buildViewIntent(file)
+            if (intent == null) {
+                viewModel.notify("Cannot prepare ${file.name} to open.")
+            } else {
+                runCatching {
+                    context.startActivity(Intent.createChooser(intent, "Open ${file.name}"))
+                }.onFailure {
+                    viewModel.notify("No app can open ${file.name}.")
+                }
+            }
+        },
+    )
 }

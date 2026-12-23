@@ -21,6 +21,7 @@ Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di G
 
 Fitur pendukung:
 
+- **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start, lalu otomatis masuk ke aplikasi; ketuk layar atau tekan Back untuk melewatinya. Ikon aplikasi berupa tanda **X** cyan di atas latar hitam polos (tanpa lingkaran).
 - Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
 - Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
 - Editor teks bawaan (UTF-8) untuk file `.lua`, `.json`, `.ini`, `.txt`, dll.; file biner/terlalu besar menampilkan info, share, buka dengan aplikasi lain, dan hapus (dengan konfirmasi).
