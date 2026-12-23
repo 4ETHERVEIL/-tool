@@ -114,7 +114,7 @@ private fun XenoraMainContent(viewModel: XenoraViewModel) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshStorageAndWorkspace()
+                viewModel.onAppResumed()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

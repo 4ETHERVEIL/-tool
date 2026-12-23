@@ -6,7 +6,7 @@ Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent
 
 - **Studio** — 4 tugas nyata yang dikelompokkan: **PAK Tool** (Unpack PAK, Repack PAK) dan **Lua Tool** (Decompile Lua, Compile Lua). Tombol speaker dan settings di header sudah dihapus; Settings tetap diakses lewat bottom navigation.
 - **Files** — workspace `ORIGINAL WORKSPACE` + browser dua panel untuk enam folder `/storage/emulated/0/XENORA/`.
-- **Settings** — kontrol akses storage, diagnostik engine, activity record, preferensi pemrosesan, dan info versi.
+- **Settings** — diagnostik engine, activity record, preferensi pemrosesan, cek update manual, dan info versi.
 
 Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.1.0`.
 
@@ -26,12 +26,13 @@ Fitur pendukung:
 - **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start dan tidak dapat dilewati (ketuk layar diabaikan, Back ditahan) sampai video selesai, lalu otomatis masuk ke aplikasi. Seluruh ikon (launcher, header, welcome dialog) memakai tanda **X** cyan dari ikon aplikasi di atas latar hitam polos (tanpa lingkaran).
 - **Gerbang akses storage** — setelah splash, pengguna wajib mengaktifkan akses storage lewat tombol **Review storage access**; tanpa izin tersebut menu utama tidak bisa dimasuki. Bagian akses storage di Settings sudah dihapus karena izin diaktifkan di awal.
 - **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan daftar fitur rilis saat ini di dalam aplikasi.
+- **Update di dalam aplikasi** — setiap aplikasi dibuka, versi terbaru dicek otomatis ke GitHub Releases. Jika ada versi lebih baru, dialog update muncul; tombol **Update sekarang** mengunduh APK langsung di dalam aplikasi dengan bilah progres, lalu membuka pemasang Android setelah selesai — tanpa membuka link GitHub. Cek manual tersedia di **Settings → Version → Check for update**.
 - Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
 - Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
 - Editor teks bawaan (UTF-8) untuk file `.lua`, `.json`, `.ini`, `.txt`, dll.; file biner/terlalu besar menampilkan info, share, buka dengan aplikasi lain, dan hapus (dengan konfirmasi).
 - Activity record lokal (maksimal 200 entri) + ekspor JSON lewat document picker.
 - Preferensi: verifikasi repack, fast repack levels, scan `PAK_UNPACK` saat decompile, mode compile (`PUBG Mobile` / `Standard Lua 5.3`), suara selesai.
-- **Tanpa izin `INTERNET`**, tanpa analytics, tanpa upload.
+- **Pemrosesan file tetap di perangkat** — izin `INTERNET` hanya dipakai untuk cek update GitHub dan mengunduh APK update; tanpa analytics dan tanpa upload file pengguna.
 
 ---
 
@@ -59,7 +60,7 @@ Saat pertama kali dijalankan, aplikasi membuat enam folder (case-sensitive, tanp
 ```
 app/                      Aplikasi Android (Kotlin + Jetpack Compose Material 3)
   src/main/java/com/xenora/tool/
-    MainActivity.kt       Edge-to-edge, picker import/export, izin storage
+    MainActivity.kt       Edge-to-edge, picker import/export, izin storage, resume install update
     core/                 Workspace, EngineRunner, Prefs, ActivityLog, AppLinks, dll.
     ui/                   XenoraViewModel, XenoraApp, layar & komponen Compose
 engine/                   Workspace Rust (native engine)
@@ -153,7 +154,7 @@ Unit test JVM: `./gradlew testDebugUnitTest`.
 ## Kustomisasi sebelum build
 
 - **Link Owner / Community** — edit `app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
-- **Daftar fitur About** — edit `app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES`). Samakan isinya dengan catatan Release GitHub setiap kali versi baru dirilis; About membaca daftar ini dari dalam APK karena aplikasi tidak memakai izin `INTERNET`.
+- **Daftar fitur About** — edit `app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES`). Samakan isinya dengan catatan Release GitHub setiap kali versi baru dirilis; About membaca daftar ini dari dalam APK, sedangkan cek update memakai GitHub API hanya untuk metadata rilis dan URL APK.
 - **Nama aplikasi** — `app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
 - **Versi** — `versionName = "1.1.0"` di `app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `app/build.gradle.kts` dan `namespace`.
@@ -164,6 +165,7 @@ Unit test JVM: `./gradlew testDebugUnitTest`.
 
 - **Settings → Native engine: UNAVAILABLE** — `libxenora_engine.so` tidak ada/terkompilasi untuk ABI perangkat. Jalankan `scripts/build-engine.sh` atau workflow GitHub Actions, lalu install ulang APK.
 - **Layar Review storage access muncul terus** — izin storage belum diberikan. Aktifkan **Allow access to manage all files** (Android 11+) atau izin storage (Android 8–10), lalu kembali ke aplikasi; status dicek ulang otomatis saat resume.
+- **Update tidak muncul / gagal diunduh** — aplikasi mengecek `https://api.github.com/repos/4ETHERVEIL/-tool/releases/latest` saat dibuka; pastikan koneksi internet aktif dan release terbaru sudah punya asset APK. Coba lagi lewat **Settings → Version → Check for update** atau tombol **Coba unduh lagi** di dialog. Saat install pertama kali, izinkan pemasangan dari Xenora Tool bila diminta.
 - **Import gagal / ekstensi ditolak** — `PAK_ORIGINAL` hanya menerima `.pak`; `LUA_ORIGINAL` menerima `.lua`/`.luac`; `LUA_UNPACK` hanya `.lua`.
 - **Repack: “No files in EDITTED match entries…”** — pastikan hasil Compile Lua ada di `EDITTED/` dan strukturnya cocok dengan manifest (`<key>` persis, suffix path, atau basename unik). Cek jumlah **Matching EDITTED files** di panel Repack.
 - **Repack: “data does not fit the allocated slot”** — file yang diedit lebih besar dari slot entri aslinya. Repack bersifat patch in-place; kurangi ukuran file edit (mis. source Lua yang lebih ringkas) lalu compile dan repack ulang.

@@ -26,8 +26,10 @@ next to the code they cover.
 
 - No game assets, PAK archives, Lua scripts, license keys or other proprietary
   game data are part of this repository or the APK.
-- The app declares **no `INTERNET` permission** and contains no analytics,
-  ads or background downloaders.
+- The app uses the `INTERNET` permission only to check the latest GitHub
+  release and download update APKs inside the app, and uses
+  `REQUEST_INSTALL_PACKAGES` only to hand a downloaded update to the Android
+  package installer. It contains no analytics, ads or tracking.
 - The PUBG Mobile Lua transform in `engine/crates/xenora-engine/src/lua_pubg.rs`
   is an independent re-implementation of the inverse of the restore pass
   documented in `yargi-core`. It is an interoperability format helper and is

@@ -53,6 +53,7 @@ import com.xenora.tool.BuildConfig
 import com.xenora.tool.core.ActivityEntry
 import com.xenora.tool.core.AppLinks
 import com.xenora.tool.core.EngineStatus
+import com.xenora.tool.core.UpdatePhase
 import com.xenora.tool.core.WorkspacePaths
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.components.BodyText
@@ -344,7 +345,7 @@ private fun ActivityCard(
 @Composable
 private fun SafeguardsCard() {
     val bullets = listOf(
-        "On-device engine — the app declares no INTERNET permission.",
+        "On-device engine — internet is used only for in-app update checks and APK downloads.",
         "PAK_ORIGINAL is never overwritten; repacks only write into RESULT_PAK.",
         "Repack verification is on by default and deletes output archives that fail checks.",
         "Workspace operations are confined to the XENORA root and its six built-in folders.",
@@ -405,6 +406,19 @@ private fun VersionCard(viewModel: XenoraViewModel) {
         KeyValue(
             label = "Engine",
             value = (viewModel.engineStatus as? EngineStatus.Ready)?.version?.let { "xenora-engine ${it.version}" } ?: "not ready",
+        )
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton(
+            text = when (viewModel.updatePhase) {
+                UpdatePhase.CHECKING -> "Checking update…"
+                else -> "Check for update"
+            },
+            onClick = { viewModel.checkForUpdate(manual = true) },
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Rounded.Refresh,
+            compact = true,
+            enabled = viewModel.updatePhase != UpdatePhase.CHECKING &&
+                viewModel.updatePhase != UpdatePhase.DOWNLOADING,
         )
     }
 }

@@ -33,10 +33,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenora.tool.core.MainTab
+import com.xenora.tool.core.UpdatePhase
 import com.xenora.tool.ui.components.AboutDialog
 import com.xenora.tool.ui.components.XenoraBottomBar
 import com.xenora.tool.ui.components.XenoraHeader
 import com.xenora.tool.ui.components.OptionsDialog
+import com.xenora.tool.ui.components.UpdateDialog
 import com.xenora.tool.ui.components.WelcomeDialog
 import com.xenora.tool.ui.screens.FileOverlay
 import com.xenora.tool.ui.screens.FilesScreen
@@ -159,6 +161,15 @@ fun XenoraApp(
 
     if (viewModel.showWelcome) {
         WelcomeDialog(onDismiss = viewModel::dismissWelcome)
+    }
+    val updateInfo = viewModel.updateInfo
+    if (!viewModel.showWelcome && !showAbout && !viewModel.showOptionsSheet &&
+        updateInfo != null &&
+        !viewModel.updateDialogDismissed &&
+        viewModel.updatePhase != UpdatePhase.IDLE &&
+        viewModel.updatePhase != UpdatePhase.CHECKING
+    ) {
+        UpdateDialog(viewModel = viewModel)
     }
     if (viewModel.showOptionsSheet) {
         OptionsDialog(viewModel = viewModel, onDismiss = { viewModel.showOptionsSheet = false })

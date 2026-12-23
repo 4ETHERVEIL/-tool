@@ -5,6 +5,9 @@ import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +26,7 @@ import com.xenora.tool.core.EngineVersion
 import com.xenora.tool.core.FailureRow
 import com.xenora.tool.core.FileEntry
 import com.xenora.tool.core.InputCounts
+import com.xenora.tool.core.InstallResult
 import com.xenora.tool.core.MainTab
 import com.xenora.tool.core.Prefs
 import com.xenora.tool.core.ProcessingPrefs
@@ -32,6 +36,9 @@ import com.xenora.tool.core.TaskRunState
 import com.xenora.tool.core.TaskType
 import com.xenora.tool.core.UnpackedInfo
 import com.xenora.tool.core.UnpackedPak
+import com.xenora.tool.core.UpdateInfo
+import com.xenora.tool.core.UpdateManager
+import com.xenora.tool.core.UpdatePhase
 import com.xenora.tool.core.WorkspacePaths
 import com.xenora.tool.core.WorkspaceRepository
 import com.xenora.tool.util.formatBytes
@@ -72,6 +79,22 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     var importInProgress by mutableStateOf(false)
     var importMessage by mutableStateOf<String?>(null)
 
+    // In-app update (checked automatically against the latest GitHub release)
+    var updateInfo by mutableStateOf<UpdateInfo?>(null)
+        private set
+    var updatePhase by mutableStateOf(UpdatePhase.IDLE)
+        private set
+    var updateProgress by mutableStateOf(0f)
+        private set
+    var updateDownloadedBytes by mutableStateOf(0L)
+        private set
+    var updateTotalBytes by mutableStateOf(0L)
+        private set
+    var updateError by mutableStateOf<String?>(null)
+        private set
+    var updateDialogDismissed by mutableStateOf(false)
+        private set
+
     // Workspace snapshot
     var counts by mutableStateOf(InputCounts())
     var pakOriginals by mutableStateOf<List<FileEntry>>(emptyList())
@@ -109,12 +132,19 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
 
     private var taskJob: Job? = null
     private var importJob: Job? = null
+    private var updateJob: Job? = null
+    private var updateJobId = 0
+    private var installResumeArmed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val updateApkFile: File
+        get() = File(cacheDir, "updates/xenora-update.apk")
 
     init {
         storageGranted = repo.hasStorageAccess()
         refreshStorageAndWorkspace()
         refreshEngine()
         showWelcome = !prefs.welcomeSeen
+        checkForUpdate()
     }
 
     // ---------------------------------------------------------------------
@@ -358,6 +388,155 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshAll() {
         refreshStorageAndWorkspace()
         refreshEngine()
+    }
+
+    // ---------------------------------------------------------------------
+    // In-app update
+    // ---------------------------------------------------------------------
+
+    /** Checks the latest GitHub release; silently stays idle on startup failures. */
+    fun checkForUpdate(manual: Boolean = false) {
+        if (updatePhase == UpdatePhase.CHECKING || updatePhase == UpdatePhase.DOWNLOADING) return
+        if (manual && updateInfo != null &&
+            (updatePhase == UpdatePhase.AVAILABLE || updatePhase == UpdatePhase.READY)
+        ) {
+            updateDialogDismissed = false
+            return
+        }
+        updatePhase = UpdatePhase.CHECKING
+        updateError = null
+        viewModelScope.launch {
+            val result: Result<UpdateInfo?> = withContext(Dispatchers.IO) {
+                try {
+                    Result.success(UpdateManager.fetchLatest(BuildConfig.VERSION_NAME))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+            result.onSuccess { info ->
+                if (info == null) {
+                    updateInfo = null
+                    updatePhase = UpdatePhase.IDLE
+                    if (manual) {
+                        toastMessage = "Xenora Tool sudah versi terbaru (${BuildConfig.VERSION_NAME})."
+                    }
+                } else {
+                    updateInfo = info
+                    updateDialogDismissed = false
+                    updateProgress = 0f
+                    updateDownloadedBytes = 0L
+                    updateTotalBytes = info.sizeBytes
+                    updatePhase = UpdatePhase.AVAILABLE
+                }
+            }.onFailure { error ->
+                // Keep an already offered update instead of dropping it on a network hiccup.
+                updatePhase = if (updateInfo != null) UpdatePhase.AVAILABLE else UpdatePhase.IDLE
+                if (manual) {
+                    toastMessage = "Gagal cek update: ${error.message ?: "jaringan tidak tersedia"}"
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        if (updatePhase == UpdatePhase.DOWNLOADING) return
+        updateDialogDismissed = true
+    }
+
+    fun startUpdateDownload() {
+        val info = updateInfo ?: return
+        if (updatePhase == UpdatePhase.DOWNLOADING) return
+        val jobId = ++updateJobId
+        updatePhase = UpdatePhase.DOWNLOADING
+        updateError = null
+        updateDialogDismissed = false
+        updateProgress = 0f
+        updateDownloadedBytes = 0L
+        updateTotalBytes = info.sizeBytes
+        val destination = updateApkFile
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            val result: Result<File> = withContext(Dispatchers.IO) {
+                try {
+                    Result.success(
+                        UpdateManager.download(info, destination) { downloaded, total ->
+                            mainHandler.post {
+                                if (jobId != updateJobId || updatePhase != UpdatePhase.DOWNLOADING) {
+                                    return@post
+                                }
+                                updateDownloadedBytes = downloaded
+                                if (total > 0L) updateTotalBytes = total
+                                updateProgress = if (total > 0L) {
+                                    (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                            }
+                        }
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+            if (jobId != updateJobId) return@launch
+            result.onSuccess { file ->
+                updateDownloadedBytes = file.length()
+                updateTotalBytes = if (updateTotalBytes > 0L) updateTotalBytes else file.length()
+                updateProgress = 1f
+                updatePhase = UpdatePhase.READY
+                installDownloadedUpdate()
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                updatePhase = UpdatePhase.FAILED
+                updateError = error.message ?: "Download update gagal."
+            }
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        if (updatePhase != UpdatePhase.DOWNLOADING) return
+        updateJobId += 1
+        updateJob?.cancel()
+        updateJob = null
+        updatePhase = UpdatePhase.AVAILABLE
+        updateProgress = 0f
+        updateDownloadedBytes = 0L
+        updateTotalBytes = updateInfo?.sizeBytes ?: 0L
+        updateError = null
+    }
+
+    /** Starts the package installer, or opens the unknown-sources settings screen. */
+    fun installDownloadedUpdate() {
+        when (val result = UpdateManager.install(getApplication<Application>(), updateApkFile)) {
+            is InstallResult.Started -> {
+                installResumeArmed = false
+            }
+            is InstallResult.NeedPermission -> {
+                installResumeArmed = true
+                toastMessage = result.message
+            }
+            is InstallResult.Failed -> {
+                installResumeArmed = false
+                updatePhase = UpdatePhase.FAILED
+                updateError = result.message
+            }
+        }
+    }
+
+    /** Called on activity resume: refreshes storage and continues a pending install. */
+    fun onAppResumed() {
+        refreshStorageAndWorkspace()
+        if (!installResumeArmed || updatePhase != UpdatePhase.READY) return
+        val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            getApplication<Application>().packageManager.canRequestPackageInstalls()
+        if (canInstall && updateApkFile.isFile) {
+            installResumeArmed = false
+            installDownloadedUpdate()
+        }
     }
 
     fun selectPak(name: String) {

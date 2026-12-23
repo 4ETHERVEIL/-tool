@@ -1,12 +1,11 @@
 package com.xenora.tool.core
 
 /**
- * Feature list shown in the in-app About dialog.
- *
- * The app declares no INTERNET permission, so release notes are bundled in the
- * APK instead of fetched. The GitHub Actions publish step reads [FEATURES] to
- * generate the GitHub Release description automatically, so updating this list
- * updates both the in-app About dialog and the release notes.
+ * Feature list shown in the in-app About dialog. The GitHub Actions publish
+ * step reads [FEATURES] to generate the GitHub Release description
+ * automatically, so updating this list updates both the in-app About dialog
+ * and the release notes. In-app update checks fetch this release metadata
+ * from GitHub and download the APK directly inside the app.
  */
 object ReleaseInfo {
     val FEATURES: List<String> = listOf(
@@ -20,7 +19,8 @@ object ReleaseInfo {
         "Splash screen video layar penuh (tidak dapat dilewati) dan ikon aplikasi X tanpa lingkaran",
         "Menu Studio dikelompokkan: PAK Tool (Unpack/Repack) dan Lua Tool (Decompile/Compile)",
         "Akses storage wajib diaktifkan saat pertama kali sebelum masuk aplikasi",
+        "Update otomatis: cek rilis GitHub saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
-        "Tanpa izin INTERNET — semua proses di perangkat",
+        "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk cek update dan unduh APK",
     )
 }
