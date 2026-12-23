@@ -1,5 +1,7 @@
 # Xenora Tool 1.0.0
 
+> **Download APK:** unduh `xenora-tool-1.0.0-release.apk` (release bertanda tangan) di halaman **[Releases](../../releases/latest)**. APK yang sama juga tersedia sebagai artifact `xenora-tool-1.0.0-release-apk` di tab **Actions**.
+
 Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
 
 - **Studio** — 4 tugas nyata: Unpack PAK, Repack PAK, Decompile Lua, Compile Lua.
