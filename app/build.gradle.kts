@@ -37,8 +37,8 @@ android {
         applicationId = "com.xenora.tool"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2-beta"
 
         ndk {
             // The native engine is built for these ABIs by scripts/build-engine.sh.
@@ -59,11 +59,12 @@ android {
 
     buildTypes {
         debug {
-            // Keep the exact 1.1.1 version and com.xenora.tool application id.
+            // Keep the exact 1.1.2-beta version and com.xenora.tool application id.
         }
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // Obfuscate Kotlin/Java code with R8 and shrink unused resources.
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

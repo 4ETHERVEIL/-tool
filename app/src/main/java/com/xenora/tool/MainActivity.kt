@@ -24,10 +24,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.xenora.tool.core.AppIntegrity
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.screens.SplashVideoScreen
 import com.xenora.tool.ui.screens.StorageAccessScreen
+import com.xenora.tool.ui.screens.TamperDetectedScreen
 import com.xenora.tool.ui.theme.XenoraTheme
 
 class MainActivity : ComponentActivity() {
@@ -40,13 +42,18 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        val trusted = AppIntegrity.isTrusted(applicationContext)
         setContent {
             XenoraTheme {
-                var showSplash by rememberSaveable { mutableStateOf(true) }
-                if (showSplash) {
-                    SplashVideoScreen(onFinished = { showSplash = false })
+                if (!trusted) {
+                    TamperDetectedScreen(onClose = { finish() })
                 } else {
-                    XenoraRoot(viewModel = viewModel)
+                    var showSplash by rememberSaveable { mutableStateOf(true) }
+                    if (showSplash) {
+                        SplashVideoScreen(onFinished = { showSplash = false })
+                    } else {
+                        XenoraRoot(viewModel = viewModel)
+                    }
                 }
             }
         }

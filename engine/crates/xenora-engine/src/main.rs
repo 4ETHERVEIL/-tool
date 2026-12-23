@@ -10,6 +10,7 @@
 //! `result`, `error` events). All paths are passed explicitly by the Android
 //! app; nothing is written outside the requested directories.
 
+mod integrity;
 mod lua_pubg;
 mod lua_sys;
 
@@ -224,7 +225,7 @@ fn main() {
     let Some(command) = args.first().cloned() else {
         emitter.error(
             "engine",
-            "usage: xenora-engine <version|unpack|decompile|compile|repack> [options]",
+            "usage: xenora-engine <version|verify|unpack|decompile|compile|repack> [options]",
         );
         std::process::exit(2);
     };
@@ -232,6 +233,7 @@ fn main() {
 
     let outcome = match command.as_str() {
         "version" => cmd_version(&emitter),
+        "verify" => ParsedArgs::parse(rest).and_then(|parsed| cmd_verify(&emitter, &parsed)),
         "unpack" => ParsedArgs::parse(rest).and_then(|parsed| cmd_unpack(&emitter, &parsed)),
         "decompile" => {
             ParsedArgs::parse(rest).and_then(|parsed| cmd_decompile(&emitter, &parsed))
@@ -318,6 +320,25 @@ fn cmd_version(emitter: &Arc<Emitter>) -> Result<(), String> {
             "yargi_core": "1.0.0",
             "lua_decompiler": "in-process (yargi-lua + unluac)",
         }),
+    );
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// verify (runtime tamper protection)
+// ---------------------------------------------------------------------------
+
+fn cmd_verify(emitter: &Arc<Emitter>, args: &ParsedArgs) -> Result<(), String> {
+    let apk_path = args.path("apk")?;
+    if !apk_path.is_file() {
+        return Err("APK file not found".to_string());
+    }
+    integrity::verify_apk_signature(&apk_path)?;
+    emitter.result(
+        "verify",
+        true,
+        "APK signature verified.",
+        json!({ "verified": true }),
     );
     Ok(())
 }

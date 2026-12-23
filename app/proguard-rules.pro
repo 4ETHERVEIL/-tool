@@ -3,3 +3,8 @@
 # attributes and Compose defaults. Add project-specific rules here if needed.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Harder to read/decompile: flatten obfuscated classes into one package and
+# allow access modification for more aggressive inlining/merging.
+-repackageclasses 'x'
+-allowaccessmodification

@@ -20,6 +20,7 @@ object ReleaseInfo {
         "Menu Studio: tampilan awal berisi video banner di atas Choose a tool, PAK Tool, Lua Tool, Workspace snapshot, dan Community; klik tool langsung membuka tampilan Unpack/Repack atau Decompile/Compile dengan Guided flow dan Workspace snapshot",
         "Akses storage wajib diaktifkan saat pertama kali sebelum masuk aplikasi",
         "Update otomatis: cek versi terbaru saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
+        "Proteksi anti-tamper: verifikasi tanda tangan APK saat runtime (Kotlin + native Rust) dan obfuscation R8; APK yang diubah, di-resign, atau di-rename tidak bisa dijalankan",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
         "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk cek update dan unduh APK",
     )

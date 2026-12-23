@@ -30,6 +30,13 @@ class EngineRunner(private val context: Context) {
         onEvent: suspend (EngineEvent) -> Unit = {},
     ): EngineResult = withContext(Dispatchers.IO) {
         val task = args.firstOrNull() ?: "engine"
+        if (!AppIntegrity.isTrusted(context)) {
+            return@withContext EngineResult(
+                task = task,
+                ok = false,
+                message = AppIntegrity.TAMPER_MESSAGE,
+            )
+        }
         val binary = engineFile()
         if (!binary.isFile) {
             return@withContext EngineResult(
@@ -46,6 +53,13 @@ class EngineRunner(private val context: Context) {
                 task = task,
                 ok = false,
                 message = "Native engine is not executable: ${binary.absolutePath}",
+            )
+        }
+        if (!verifyNativeApk(binary)) {
+            return@withContext EngineResult(
+                task = task,
+                ok = false,
+                message = AppIntegrity.TAMPER_MESSAGE,
             )
         }
 
@@ -162,6 +176,50 @@ class EngineRunner(private val context: Context) {
     }
 
     suspend fun readVersion(): EngineResult = run("version")
+
+    /**
+     * Independent native check: the Rust engine reads the APK Signing Block
+     * directly and compares the signing certificate against its embedded
+     * release certificate hash.
+     */
+    private fun verifyNativeApk(binary: File): Boolean {
+        val apkPath = context.applicationInfo.sourceDir
+        if (apkPath.isNullOrBlank() || !File(apkPath).isFile) return false
+        val process = try {
+            ProcessBuilder(binary.absolutePath, "verify", "--apk", apkPath).start()
+        } catch (_: Exception) {
+            return false
+        }
+        return try {
+            runCatching { process.outputStream.close() }
+            val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val finished = process.waitFor(10, TimeUnit.SECONDS)
+            if (!finished) {
+                runCatching { process.destroyForcibly() }
+                return false
+            }
+            if (process.exitValue() != 0) return false
+            output.lineSequence()
+                .map { it.trim() }
+                .filter { it.startsWith("{") }
+                .mapNotNull { line -> runCatching { JSONObject(line) }.getOrNull() }
+                .any { payload ->
+                    payload.optString("type") == "result" &&
+                        payload.optString("task") == "verify" &&
+                        payload.optBoolean("ok", false)
+                }
+        } catch (_: Exception) {
+            false
+        } finally {
+            if (process.isAlive) {
+                runCatching { process.destroy() }
+                runCatching { process.waitFor(800, TimeUnit.MILLISECONDS) }
+            }
+            if (process.isAlive) {
+                runCatching { process.destroyForcibly() }
+            }
+        }
+    }
 
     companion object {
         const val ENGINE_NAME = "libxenora_engine.so"
