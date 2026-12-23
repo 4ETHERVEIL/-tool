@@ -69,10 +69,7 @@ fun XenoraApp(
             BackHandler { viewModel.closeWorkspaceBrowser() }
         } else {
             Column(Modifier.fillMaxSize().background(XenoraColors.Ink)) {
-                XenoraHeader(
-                    viewModel = viewModel,
-                    onOpenSettings = { viewModel.selectTab(MainTab.SETTINGS) },
-                )
+                XenoraHeader(viewModel = viewModel)
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     when (viewModel.activeTab) {
                         MainTab.STUDIO -> StudioScreen(

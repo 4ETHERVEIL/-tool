@@ -45,6 +45,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +91,19 @@ fun StudioScreen(
     onOpenUrl: (String) -> Unit,
     onOpenAbout: () -> Unit,
 ) {
+    var selectedGroup by remember { mutableStateOf(TaskGroup.of(viewModel.activeTask)) }
+    var lastPakTask by remember {
+        mutableStateOf(if (viewModel.activeTask in TaskGroup.PAK.tasks) viewModel.activeTask else TaskType.UNPACK)
+    }
+    var lastLuaTask by remember {
+        mutableStateOf(if (viewModel.activeTask in TaskGroup.LUA.tasks) viewModel.activeTask else TaskType.DECOMPILE)
+    }
+    LaunchedEffect(viewModel.activeTask) {
+        val task = viewModel.activeTask
+        selectedGroup = TaskGroup.of(task)
+        if (task in TaskGroup.PAK.tasks) lastPakTask = task else lastLuaTask = task
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,7 +113,7 @@ fun StudioScreen(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Kicker("Choose a task")
+                Kicker("Choose a tool")
                 Spacer(Modifier.height(6.dp))
                 ScreenTitle("What do you need to do?")
             }
@@ -109,21 +127,38 @@ fun StudioScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        // 2 x 2 task picker
-        TaskType.entries.chunked(2).forEachIndexed { rowIndex, rowTasks ->
-            if (rowIndex > 0) Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                rowTasks.forEach { task ->
-                    TaskPickCard(
-                        task = task,
-                        selected = viewModel.activeTask == task,
-                        onClick = { viewModel.selectTask(task) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
+        // Tool groups: PAK Tool (Unpack/Repack) and Lua Tool (Decompile/Compile)
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TaskGroup.entries.forEach { group ->
+                ToolGroupCard(
+                    group = group,
+                    selected = selectedGroup == group,
+                    onClick = {
+                        selectedGroup = group
+                        val target = if (group == TaskGroup.PAK) lastPakTask else lastLuaTask
+                        if (viewModel.activeTask != target) viewModel.selectTask(target)
+                    },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+
+        // Tasks inside the selected group
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            selectedGroup.tasks.forEach { task ->
+                TaskPickCard(
+                    task = task,
+                    selected = viewModel.activeTask == task,
+                    onClick = { viewModel.selectTask(task) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
             }
         }
 
@@ -182,6 +217,72 @@ fun StudioScreen(
         Spacer(Modifier.height(20.dp))
 
         CommunityCard(onOpenUrl = onOpenUrl, onOpenAbout = onOpenAbout)
+    }
+}
+
+private enum class TaskGroup(
+    val label: String,
+    val subtitle: String,
+    val tasks: List<TaskType>,
+) {
+    PAK("PAK Tool", "Unpack & Repack", listOf(TaskType.UNPACK, TaskType.REPACK)),
+    LUA("Lua Tool", "Decompile & Compile", listOf(TaskType.DECOMPILE, TaskType.COMPILE));
+
+    companion object {
+        fun of(task: TaskType): TaskGroup = if (task in PAK.tasks) PAK else LUA
+    }
+}
+
+@Composable
+private fun ToolGroupCard(
+    group: TaskGroup,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    XenoraCard(
+        modifier = modifier,
+        onClick = onClick,
+        selected = selected,
+        contentPadding = PaddingValues(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) XenoraColors.Cyan.copy(alpha = 0.12f) else XenoraColors.SurfaceRaised),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (group == TaskGroup.PAK) Icons.Rounded.Storage else Icons.Rounded.DataObject,
+                    contentDescription = null,
+                    tint = if (selected) XenoraColors.Cyan else XenoraColors.TextSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            MonoText(
+                text = "${group.tasks.size} tools",
+                color = if (selected) XenoraColors.Cyan else XenoraColors.TextTertiary,
+                fontSize = 9,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = group.label,
+            color = XenoraColors.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = group.subtitle,
+            color = if (selected) XenoraColors.CyanSoft else XenoraColors.TextSecondary,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+        )
     }
 }
 

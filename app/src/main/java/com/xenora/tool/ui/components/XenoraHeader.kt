@@ -21,8 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,10 +60,7 @@ fun XenoraMark(modifier: Modifier = Modifier, size: Int = 40) {
 }
 
 @Composable
-fun XenoraHeader(
-    viewModel: XenoraViewModel,
-    onOpenSettings: () -> Unit,
-) {
+fun XenoraHeader(viewModel: XenoraViewModel) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -104,21 +99,6 @@ fun XenoraHeader(
                     VersionBadge(BuildConfig.VERSION_NAME)
                 }
             }
-            SquareIconButton(
-                icon = if (viewModel.prefs.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                contentDescription = if (viewModel.prefs.soundEnabled) "Mute completion sound" else "Enable completion sound",
-                onClick = { viewModel.toggleSound() },
-                tint = if (viewModel.prefs.soundEnabled) XenoraColors.Cyan else XenoraColors.TextTertiary,
-                active = viewModel.prefs.soundEnabled,
-            )
-            Spacer(Modifier.width(8.dp))
-            SquareIconButton(
-                icon = Icons.Rounded.Settings,
-                contentDescription = "Open settings",
-                onClick = onOpenSettings,
-                tint = if (viewModel.activeTab == MainTab.SETTINGS) XenoraColors.Cyan else XenoraColors.TextSecondary,
-                active = viewModel.activeTab == MainTab.SETTINGS,
-            )
         }
 
         Spacer(Modifier.height(10.dp))
