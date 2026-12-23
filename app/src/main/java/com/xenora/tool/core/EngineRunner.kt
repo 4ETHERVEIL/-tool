@@ -133,7 +133,7 @@ class EngineRunner(private val context: Context) {
                     task = task,
                     ok = false,
                     message = when {
-                        errorText.isNotEmpty() -> "Engine exited with code $exitCode: ${errorText.lineSequence().takeLast(4).joinToString(" | ")}"
+                        errorText.isNotEmpty() -> "Engine exited with code $exitCode: ${errorText.lineSequence().filter { it.isNotBlank() }.toList().takeLast(4).joinToString(" | ")}"
                         else -> "Engine exited with code $exitCode without returning a result."
                     },
                 )
