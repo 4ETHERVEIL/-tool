@@ -64,7 +64,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: engine -> target
+          workspaces: apk/engine -> target
           key: ${{ runner.os }}-xenora-engine-v1
 
       - name: Cache Gradle
@@ -73,21 +73,21 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'apk/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
       - name: Run native engine tests
-        working-directory: engine
+        working-directory: apk/engine
         run: cargo test -p xenora-engine -- --nocapture
 
       - name: Build native engine for Android
-        run: bash scripts/build-engine.sh
+        run: bash apk/scripts/build-engine.sh
 
       - name: Verify packaged native binaries
         run: |
-          ls -la app/src/main/jniLibs/arm64-v8a/libxenora_engine.so app/src/main/jniLibs/x86_64/libxenora_engine.so
-          file app/src/main/jniLibs/arm64-v8a/libxenora_engine.so app/src/main/jniLibs/x86_64/libxenora_engine.so
+          ls -la apk/app/src/main/jniLibs/arm64-v8a/libxenora_engine.so apk/app/src/main/jniLibs/x86_64/libxenora_engine.so
+          file apk/app/src/main/jniLibs/arm64-v8a/libxenora_engine.so apk/app/src/main/jniLibs/x86_64/libxenora_engine.so
 
       - name: Decode signing keystore
         env:
@@ -105,24 +105,25 @@ jobs:
             fi
           done
           [ "$missing" -eq 0 ]
-          mkdir -p keystore
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > keystore/xenora-release.jks
-          chmod 600 keystore/xenora-release.jks
-          ls -la keystore/xenora-release.jks
+          mkdir -p apk/keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > apk/keystore/xenora-release.jks
+          chmod 600 apk/keystore/xenora-release.jks
+          ls -la apk/keystore/xenora-release.jks
 
       - name: Assemble signed release APK
         env:
-          XENORA_KEYSTORE_PATH: ${{ github.workspace }}/keystore/xenora-release.jks
+          XENORA_KEYSTORE_PATH: ${{ github.workspace }}/apk/keystore/xenora-release.jks
           XENORA_KEYSTORE_PASSWORD: ${{ secrets.XENORA_KEYSTORE_PASSWORD }}
           XENORA_KEY_ALIAS: ${{ secrets.XENORA_KEY_ALIAS }}
           XENORA_KEY_PASSWORD: ${{ secrets.XENORA_KEY_PASSWORD }}
+        working-directory: apk
         run: |
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Verify signed release APK
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=apk/app/build/outputs/apk/release/app-release.apk
           test -f "$APK"
           APKSIGNER="${ANDROID_SDK_ROOT}/build-tools/35.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apksigner.txt"
@@ -131,7 +132,7 @@ jobs:
 
       - name: Verify required APK resources
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=apk/app/build/outputs/apk/release/app-release.apk
           AAPT2="${ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt2"
           "$AAPT2" dump resources "$APK" > "$RUNNER_TEMP/apk-resources.txt"
           grep -q "raw/splash_video" "$RUNNER_TEMP/apk-resources.txt"
@@ -142,8 +143,7 @@ jobs:
 
       - name: Verify APK signature with native engine
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
-          OUT="$(cd engine && cargo run --quiet -p xenora-engine -- verify --apk "../${APK}")"
+          OUT="$(cd apk/engine && cargo run --quiet -p xenora-engine -- verify --apk "../app/build/outputs/apk/release/app-release.apk")"
           echo "$OUT"
           echo "$OUT" | grep -q '"ok":true'
 
@@ -151,7 +151,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xenora-tool-1.1.4-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: apk/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -161,9 +161,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' apk/app/build.gradle.kts | head -n 1)
           TAG="v${VERSION}"
-          APK=app/build/outputs/apk/release/app-release.apk
+          APK=apk/app/build/outputs/apk/release/app-release.apk
           ASSET="$RUNNER_TEMP/xenora-tool-${VERSION}-release.apk"
           cp "$APK" "$ASSET"
           python3 - "$VERSION" > "$RUNNER_TEMP/release-notes.md" <<'PY'
@@ -172,7 +172,7 @@ jobs:
           import sys
 
           version = sys.argv[1]
-          src = pathlib.Path("app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt").read_text(encoding="utf-8")
+          src = pathlib.Path("apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt").read_text(encoding="utf-8")
 
           def read_list(name):
               match = re.search(rf"val {name}[^=]*=\s*listOf\((.*?)\n\s*\)", src, re.S)

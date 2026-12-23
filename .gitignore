@@ -3,6 +3,7 @@
 .gradle/
 /build/
 /*/build/
+apk/app/build/
 local.properties
 *.iml
 .idea/
@@ -20,8 +21,8 @@ keystore.properties
 *.keystore
 
 # Native engine build output
-engine/target/
-app/src/main/jniLibs/
+apk/engine/target/
+apk/app/src/main/jniLibs/
 
 # OS / editor
 .DS_Store
