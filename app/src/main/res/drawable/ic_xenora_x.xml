@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Xenora X mark traced from the supplied app icon. -->
+    <path
+        android:fillColor="#00B9F7"
+        android:pathData="M1.41,0 L15.29,19.04 L14.93,19.41 L7.68,15.85 L22.17,28.87 L37.16,49.26 L20.21,72.36 L6.94,84.4 L13.45,81.33 L13.82,81.7 L0.55,99.88 L31.39,92.87 L49.57,63.64 L68.49,92.87 L99.45,100 L86.06,81.45 L93.43,84.64 L79.67,72.11 L62.96,49.26 L77.95,28.87 L92.2,16.09 L85.44,19.16 L85.07,18.8 L98.59,0.12 L68.73,7.13 L51.17,35.01 L50.31,35.14 L31.39,7.13 Z" />
+</vector>

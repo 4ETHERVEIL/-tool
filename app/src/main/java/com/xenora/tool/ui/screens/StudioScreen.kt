@@ -84,6 +84,7 @@ fun StudioScreen(
     onImport: (String) -> Unit,
     onOpenBrowser: (String) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -180,7 +181,7 @@ fun StudioScreen(
         WorkspaceSnapshotCard(viewModel = viewModel, onOpenBrowser = onOpenBrowser)
         Spacer(Modifier.height(20.dp))
 
-        CommunityCard(onOpenUrl = onOpenUrl)
+        CommunityCard(onOpenUrl = onOpenUrl, onOpenAbout = onOpenAbout)
     }
 }
 
@@ -989,7 +990,10 @@ private fun WorkspaceSnapshotCard(
 }
 
 @Composable
-private fun CommunityCard(onOpenUrl: (String) -> Unit) {
+private fun CommunityCard(
+    onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
+) {
     XenoraCard(modifier = Modifier.fillMaxWidth()) {
         Kicker("Community")
         Spacer(Modifier.height(5.dp))
@@ -1005,7 +1009,7 @@ private fun CommunityCard(onOpenUrl: (String) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             LinkPill("Owner", Icons.Rounded.Person) { onOpenUrl(AppLinks.OWNER_URL) }
             LinkPill("Community", Icons.Rounded.ChatBubbleOutline) { onOpenUrl(AppLinks.COMMUNITY_URL) }
-            LinkPill("About", Icons.Rounded.Info) { onOpenUrl(AppLinks.ABOUT_URL) }
+            LinkPill("About", Icons.Rounded.Info) { onOpenAbout() }
         }
     }
 }

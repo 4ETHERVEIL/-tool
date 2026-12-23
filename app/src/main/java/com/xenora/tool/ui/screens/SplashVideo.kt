@@ -10,7 +10,6 @@ import android.view.Surface
 import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -22,7 +21,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -35,9 +33,9 @@ import kotlinx.coroutines.delay
  * Full-screen video splash shown once per cold start.
  *
  * The bundled clip plays once (muted) on a black background and the main UI is
- * revealed when it finishes. Tapping anywhere or pressing Back skips it, and
- * any playback error or safety timeout falls through to the app instead of
- * blocking launch.
+ * revealed only when it finishes. Taps are ignored and Back is consumed while
+ * the splash plays, so it cannot be skipped. Any playback error or safety
+ * timeout falls through to the app instead of blocking launch.
  *
  * Rendering uses a [TextureView] instead of a [android.widget.VideoView]
  * (SurfaceView): on Android 12 and below a SurfaceView hosted through
@@ -57,7 +55,9 @@ fun SplashVideoScreen(
     }
     val window = (context as? Activity)?.window
 
-    BackHandler { currentOnFinished() }
+    // Consume Back so the splash cannot be skipped; it only leaves once the
+    // video has finished (or playback fails and the safety timeout applies).
+    BackHandler { }
 
     // Safety net: never leave the user stuck on a black screen if playback
     // fails silently on an unusual device. The clip is 16.7 s long.
@@ -98,14 +98,6 @@ fun SplashVideoScreen(
                 )
             },
         )
-        // Transparent layer on top of the video so any tap reliably skips.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures { currentOnFinished() }
-                },
-        )
     }
 }
 
@@ -129,6 +121,7 @@ private class SplashVideoView(
 
     init {
         surfaceTextureListener = this
+        keepScreenOn = true
     }
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {

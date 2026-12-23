@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenora.tool.core.MainTab
+import com.xenora.tool.ui.components.AboutDialog
 import com.xenora.tool.ui.components.XenoraBottomBar
 import com.xenora.tool.ui.components.XenoraHeader
 import com.xenora.tool.ui.components.OptionsDialog
@@ -57,6 +58,7 @@ fun XenoraApp(
     onView: (File) -> Unit,
 ) {
     var previewFile by remember { mutableStateOf<File?>(null) }
+    var showAbout by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(XenoraColors.Ink)) {
         if (viewModel.showWorkspaceBrowser) {
@@ -79,6 +81,7 @@ fun XenoraApp(
                             onImport = onPickFiles,
                             onOpenBrowser = { path -> viewModel.openWorkspaceBrowser(path) },
                             onOpenUrl = onOpenUrl,
+                            onOpenAbout = { showAbout = true },
                         )
                         MainTab.FILES -> FilesScreen(
                             viewModel = viewModel,
@@ -91,6 +94,7 @@ fun XenoraApp(
                             onRequestStorage = onRequestStorage,
                             onExportLog = onExportLog,
                             onOpenUrl = onOpenUrl,
+                            onOpenAbout = { showAbout = true },
                         )
                     }
                 }
@@ -163,5 +167,8 @@ fun XenoraApp(
     }
     if (viewModel.showOptionsSheet) {
         OptionsDialog(viewModel = viewModel, onDismiss = { viewModel.showOptionsSheet = false })
+    }
+    if (showAbout) {
+        AboutDialog(onDismiss = { showAbout = false })
     }
 }

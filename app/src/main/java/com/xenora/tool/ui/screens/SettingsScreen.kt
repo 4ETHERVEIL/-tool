@@ -79,6 +79,7 @@ fun SettingsScreen(
     onRequestStorage: () -> Unit,
     onExportLog: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     var showActivity by remember { mutableStateOf(false) }
     var showWorkspaceControls by remember { mutableStateOf(false) }
@@ -160,6 +161,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(12.dp))
             LinksCard(
                 onOpenUrl = onOpenUrl,
+                onOpenAbout = onOpenAbout,
                 onReplayWelcome = { viewModel.replayWelcome() },
             )
         }
@@ -470,14 +472,18 @@ private fun VersionCard(viewModel: XenoraViewModel) {
 }
 
 @Composable
-private fun LinksCard(onOpenUrl: (String) -> Unit, onReplayWelcome: () -> Unit) {
+private fun LinksCard(
+    onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
+    onReplayWelcome: () -> Unit,
+) {
     XenoraCard(modifier = Modifier.fillMaxWidth()) {
         Kicker("About & community")
         Spacer(Modifier.height(5.dp))
         Text("Xenora links.", color = XenoraColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(5.dp))
         BodyText(
-            text = "Owner, community and about URLs are defined once in core/AppLinks.kt so you can point them at your own profiles before building.",
+            text = "Connect with the owner and community, or open About to see the feature list for this release.",
             color = XenoraColors.TextSecondary,
             fontSize = 12,
             lineHeight = 17,
@@ -486,7 +492,7 @@ private fun LinksCard(onOpenUrl: (String) -> Unit, onReplayWelcome: () -> Unit) 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SettingsLinkPill("Owner", Icons.Rounded.Person) { onOpenUrl(AppLinks.OWNER_URL) }
             SettingsLinkPill("Community", Icons.Rounded.ChatBubbleOutline) { onOpenUrl(AppLinks.COMMUNITY_URL) }
-            SettingsLinkPill("About", Icons.Rounded.Info) { onOpenUrl(AppLinks.ABOUT_URL) }
+            SettingsLinkPill("About", Icons.Rounded.Info) { onOpenAbout() }
         }
         Spacer(Modifier.height(12.dp))
         SecondaryButton(

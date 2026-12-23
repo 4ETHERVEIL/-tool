@@ -1,0 +1,23 @@
+package com.xenora.tool.core
+
+/**
+ * Feature list shown in the in-app About dialog.
+ *
+ * The app declares no INTERNET permission, so release notes are bundled in the
+ * APK instead of fetched. Keep [FEATURES] in sync with the GitHub Release
+ * description for the current version whenever an update ships.
+ */
+object ReleaseInfo {
+    val FEATURES: List<String> = listOf(
+        "Unpack PAK (PAK Tencent/PUBG-style v5–v14, kompresi zstd/zlib, enkripsi AES/SM4/ZUC)",
+        "Repack PAK dengan verifikasi otomatis",
+        "Decompile Lua 5.3 (.lua / .luac) ke folder LUA_UNPACK",
+        "Compile Lua 5.3 mode PUBG Mobile dan Standard Lua 5.3",
+        "Workspace /storage/emulated/0/XENORA/ dengan 6 folder: PAK_ORIGINAL, PAK_UNPACK, LUA_ORIGINAL, LUA_UNPACK, EDITTED, RESULT_PAK",
+        "Files: ORIGINAL WORKSPACE + browser dua panel dengan breadcrumb",
+        "Editor teks bawaan, import file, activity log, dan manajemen penyimpanan",
+        "Splash screen video layar penuh (tidak dapat dilewati) dan ikon aplikasi X tanpa lingkaran",
+        "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
+        "Tanpa izin INTERNET — semua proses di perangkat",
+    )
+}

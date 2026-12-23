@@ -4,11 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Bold cyan "X" mark, kept inside the adaptive-icon safe zone. -->
+    <!-- Xenora X mark matching the supplied app icon, kept in the safe zone. -->
     <path
-        android:fillColor="#56E8E2"
-        android:pathData="M32,30 L45,30 L76,78 L63,78 Z" />
-    <path
-        android:fillColor="#56E8E2"
-        android:pathData="M63,30 L76,30 L45,78 L32,78 Z" />
+        android:fillColor="#00B9F7"
+        android:pathData="M31.65,31 L38.03,39.76 L37.87,39.93 L34.53,38.29 L41.2,44.28 L48.09,53.66 L40.3,64.29 L34.19,69.82 L37.19,68.41 L37.36,68.58 L31.25,76.94 L45.44,73.72 L53.8,60.27 L62.51,73.72 L76.75,77 L70.59,68.47 L73.98,69.93 L67.65,64.17 L59.96,53.66 L66.86,44.28 L73.41,38.4 L70.3,39.81 L70.13,39.65 L76.35,31.06 L62.62,34.28 L54.54,47.1 L54.14,47.16 L45.44,34.28 Z" />
 </vector>

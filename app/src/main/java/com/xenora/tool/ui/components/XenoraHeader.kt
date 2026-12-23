@@ -1,6 +1,6 @@
 package com.xenora.tool.ui.components
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,22 +29,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xenora.tool.BuildConfig
+import com.xenora.tool.R
 import com.xenora.tool.core.EngineStatus
 import com.xenora.tool.core.MainTab
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.theme.XenoraColors
 
-/** Hexagonal Xenora mark with a stylised "N", drawn in code (no image assets). */
+/** Xenora X mark from the app icon, shown in the header and welcome dialog. */
 @Composable
 fun XenoraMark(modifier: Modifier = Modifier, size: Int = 40) {
     val shape = RoundedCornerShape(13.dp)
@@ -56,46 +53,11 @@ fun XenoraMark(modifier: Modifier = Modifier, size: Int = 40) {
             .border(1.dp, XenoraColors.Border, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size((size * 0.7f).dp)) {
-            val w = this.size.width
-            val h = this.size.height
-            val cx = w / 2f
-            val cy = h / 2f
-            val radius = w * 0.48f
-            val hexagon = Path()
-            for (index in 0 until 6) {
-                val angle = Math.toRadians((60.0 * index - 90.0))
-                val x = cx + (radius * Math.cos(angle)).toFloat()
-                val y = cy + (radius * Math.sin(angle)).toFloat()
-                if (index == 0) hexagon.moveTo(x, y) else hexagon.lineTo(x, y)
-            }
-            hexagon.close()
-            drawPath(
-                path = hexagon,
-                color = XenoraColors.Cyan,
-                style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round),
-            )
-            val mark = Path().apply {
-                moveTo(cx - w * 0.16f, cy + h * 0.21f)
-                lineTo(cx - w * 0.16f, cy - h * 0.21f)
-                lineTo(cx + w * 0.16f, cy + h * 0.21f)
-                lineTo(cx + w * 0.16f, cy - h * 0.21f)
-            }
-            drawPath(
-                path = mark,
-                color = XenoraColors.Cyan,
-                style = Stroke(
-                    width = 2.2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
-            drawCircle(
-                color = XenoraColors.CyanSoft,
-                radius = 1.1.dp.toPx(),
-                center = Offset(cx + w * 0.34f, cy - h * 0.34f),
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_xenora_x),
+            contentDescription = null,
+            modifier = Modifier.size((size * 0.72f).dp),
+        )
     }
 }
 

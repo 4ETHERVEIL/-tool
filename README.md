@@ -23,7 +23,8 @@ Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di G
 
 Fitur pendukung:
 
-- **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start, lalu otomatis masuk ke aplikasi; ketuk layar atau tekan Back untuk melewatinya. Ikon aplikasi berupa tanda **X** cyan di atas latar hitam polos (tanpa lingkaran).
+- **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start dan tidak dapat dilewati (ketuk layar diabaikan, Back ditahan) sampai video selesai, lalu otomatis masuk ke aplikasi. Seluruh ikon (launcher, header, welcome dialog) memakai tanda **X** cyan dari ikon aplikasi di atas latar hitam polos (tanpa lingkaran).
+- **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan daftar fitur rilis saat ini di dalam aplikasi.
 - Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
 - Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
 - Editor teks bawaan (UTF-8) untuk file `.lua`, `.json`, `.ini`, `.txt`, dll.; file biner/terlalu besar menampilkan info, share, buka dengan aplikasi lain, dan hapus (dengan konfirmasi).
@@ -149,7 +150,8 @@ Unit test JVM: `./gradlew testDebugUnitTest`.
 
 ## Kustomisasi sebelum build
 
-- **Link Owner / Community / About** — edit `app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL`, `COMMUNITY_URL`, `ABOUT_URL`). Nilai saat ini adalah placeholder.
+- **Link Owner / Community** — edit `app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
+- **Daftar fitur About** — edit `app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES`). Samakan isinya dengan catatan Release GitHub setiap kali versi baru dirilis; About membaca daftar ini dari dalam APK karena aplikasi tidak memakai izin `INTERNET`.
 - **Nama aplikasi** — `app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
 - **Versi** — `versionName = "1.0.0"` di `app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `app/build.gradle.kts` dan `namespace`.

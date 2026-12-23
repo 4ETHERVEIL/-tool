@@ -9,8 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,6 +24,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xenora.tool.BuildConfig
+import com.xenora.tool.core.ReleaseInfo
 import com.xenora.tool.core.WorkspacePaths
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.theme.XenoraColors
@@ -27,7 +33,7 @@ import com.xenora.tool.ui.theme.XenoraColors
 @Composable
 fun WelcomeDialog(viewModel: XenoraViewModel, onDismiss: () -> Unit) {
     XenoraDialog(
-        kicker = "Welcome · Version 1.0.0",
+        kicker = "Welcome · Version ${BuildConfig.VERSION_NAME}",
         title = "Your local PAK & Lua workspace.",
         onDismiss = onDismiss,
         footer = {
@@ -110,6 +116,63 @@ fun WelcomeDialog(viewModel: XenoraViewModel, onDismiss: () -> Unit) {
             "Files live in /storage/emulated/0/XENORA/. Open the Files tab to browse, edit and manage them."
         }
         Text(location, color = XenoraColors.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+    }
+}
+
+@Composable
+fun AboutDialog(onDismiss: () -> Unit) {
+    XenoraDialog(
+        kicker = "About",
+        title = "Xenora Tool ${BuildConfig.VERSION_NAME}",
+        onDismiss = onDismiss,
+        footer = {
+            PrimaryButton(
+                text = "Close",
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                compact = true,
+            )
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            XenoraMark(size = 40)
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Fitur versi ${BuildConfig.VERSION_NAME}",
+                    color = XenoraColors.TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Daftar fitur mengikuti catatan Release aplikasi.",
+                    color = XenoraColors.TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        ReleaseInfo.FEATURES.forEachIndexed { index, feature ->
+            if (index > 0) Spacer(Modifier.height(9.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = XenoraColors.Cyan,
+                    modifier = Modifier.padding(top = 1.dp).size(14.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = feature,
+                    color = XenoraColors.TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
