@@ -245,6 +245,9 @@ private fun ToolWorkspaceScreen(
         ActiveTaskPanel(viewModel = viewModel, onOpenBrowser = onOpenBrowser)
         Spacer(Modifier.height(20.dp))
 
+        GuidedStepsCard(viewModel = viewModel)
+        Spacer(Modifier.height(20.dp))
+
         WorkspaceSnapshotCard(viewModel = viewModel, onOpenBrowser = onOpenBrowser)
     }
 }
@@ -942,6 +945,92 @@ private fun runLabel(task: TaskType): String = when (task) {
     TaskType.REPACK -> "Start repack"
     TaskType.DECOMPILE -> "Start decompile"
     TaskType.COMPILE -> "Start compile"
+}
+
+@Composable
+private fun GuidedStepsCard(viewModel: XenoraViewModel) {
+    val task = viewModel.activeTask
+    val counts = viewModel.counts
+    val steps: List<Triple<String, String, Boolean>> = when (task) {
+        TaskType.UNPACK -> listOf(
+            Triple("Import a PAK", "Copy your .pak into PAK_ORIGINAL.", counts.pakOriginals > 0),
+            Triple("Unpack with manifest", "Extract the archive and manifest.json into PAK_UNPACK.", counts.unpackedPaks > 0),
+            Triple("Know the next step", "Lua chunks inside PAK_UNPACK can be decompiled; finished archives land in RESULT_PAK.", counts.results > 0),
+        )
+        TaskType.REPACK -> listOf(
+            Triple("Unpacked source ready", "PAK_UNPACK/<name> contains manifest.json.", counts.unpackedPaks > 0),
+            Triple("Edits prepared", "Compile Lua or place edited files in EDITTED.", counts.editedFiles > 0),
+            Triple("Patch and verify", "The patched archive is written to RESULT_PAK.", counts.results > 0),
+        )
+        TaskType.DECOMPILE -> listOf(
+            Triple("Compiled Lua available", "Add chunks to LUA_ORIGINAL or unpack a PAK that contains them.", counts.luaOriginal > 0 || counts.luaInPakUnpack > 0),
+            Triple("Recover readable source", "Output is mirrored into LUA_UNPACK with .luac renamed to .lua.", counts.luaSources > 0),
+            Triple("Edit and compile", "Open LUA_UNPACK in Files, edit, then compile into EDITTED.", counts.editedFiles > 0),
+        )
+        TaskType.COMPILE -> listOf(
+            Triple("Readable source ready", "Decompile chunks or import .lua files into LUA_UNPACK.", counts.luaSources > 0),
+            Triple("Build bytecode", "Compile every .lua into EDITTED using the selected format.", counts.editedFiles > 0),
+            Triple("Repack", "Use Repack PAK to patch EDITTED files into RESULT_PAK.", counts.results > 0),
+        )
+    }
+    XenoraCard(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Kicker("Guided flow")
+                Spacer(Modifier.height(5.dp))
+                Text("Three steps, in order.", color = XenoraColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(XenoraColors.SurfaceRaised)
+                    .border(1.dp, XenoraColors.Border, RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(taskIcon(task), contentDescription = null, tint = XenoraColors.Cyan, modifier = Modifier.size(17.dp))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        steps.forEachIndexed { index, (title, body, done) ->
+            if (index > 0) {
+                Box(
+                    Modifier
+                        .padding(start = 13.dp)
+                        .width(1.dp)
+                        .height(10.dp)
+                        .background(XenoraColors.Border)
+                )
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .size(27.dp)
+                        .clip(CircleShape)
+                        .background(if (done) XenoraColors.Cyan else XenoraColors.SurfaceRaised)
+                        .border(1.dp, if (done) XenoraColors.Cyan else XenoraColors.Border, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (done) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Completed", tint = XenoraColors.Ink, modifier = Modifier.size(15.dp))
+                    } else {
+                        MonoText("${index + 1}", color = XenoraColors.TextSecondary, fontSize = 10, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
+                    Text(
+                        title,
+                        color = if (done) XenoraColors.TextPrimary else XenoraColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(body, color = XenoraColors.TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+    }
 }
 
 @Composable
