@@ -51,7 +51,6 @@ import java.io.File
 fun XenoraApp(
     viewModel: XenoraViewModel,
     onPickFiles: (String) -> Unit,
-    onRequestStorage: () -> Unit,
     onExportLog: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onShare: (File) -> Unit,
@@ -91,7 +90,6 @@ fun XenoraApp(
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             viewModel = viewModel,
-                            onRequestStorage = onRequestStorage,
                             onExportLog = onExportLog,
                             onOpenUrl = onOpenUrl,
                             onOpenAbout = { showAbout = true },
@@ -163,7 +161,7 @@ fun XenoraApp(
     }
 
     if (viewModel.showWelcome) {
-        WelcomeDialog(viewModel = viewModel, onDismiss = viewModel::dismissWelcome)
+        WelcomeDialog(onDismiss = viewModel::dismissWelcome)
     }
     if (viewModel.showOptionsSheet) {
         OptionsDialog(viewModel = viewModel, onDismiss = { viewModel.showOptionsSheet = false })

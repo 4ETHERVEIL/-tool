@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,7 +75,6 @@ import com.xenora.tool.util.formatTimestamp
 @Composable
 fun SettingsScreen(
     viewModel: XenoraViewModel,
-    onRequestStorage: () -> Unit,
     onExportLog: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onOpenAbout: () -> Unit,
@@ -98,18 +96,13 @@ fun SettingsScreen(
             ScreenTitle("Set the guardrails.")
             Spacer(Modifier.height(5.dp))
             BodyText(
-                text = "Storage access, workspace tools, diagnostics and app preferences — all in one place.",
+                text = "Workspace tools, diagnostics and app preferences — all in one place.",
                 color = XenoraColors.TextSecondary,
                 fontSize = 12,
                 lineHeight = 17,
             )
 
             Spacer(Modifier.height(18.dp))
-            SectionHeading("Access")
-            Spacer(Modifier.height(8.dp))
-            AccessCard(viewModel = viewModel, onRequestStorage = onRequestStorage)
-
-            Spacer(Modifier.height(20.dp))
             SectionHeading("Your workspace")
             Spacer(Modifier.height(8.dp))
             XenoraCard(modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
@@ -235,61 +228,6 @@ private fun SectionHeading(text: String) {
 }
 
 @Composable
-private fun AccessCard(viewModel: XenoraViewModel, onRequestStorage: () -> Unit) {
-    val ready = viewModel.workspaceRoot != null && !viewModel.usingFallback
-    val accent = if (ready) XenoraColors.Success else XenoraColors.Warning
-    XenoraCard(modifier = Modifier.fillMaxWidth(), borderColor = accent.copy(alpha = 0.28f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Kicker("Storage access")
-            Spacer(Modifier.weight(1f))
-            StatusPill(text = if (ready) "READY" else "NEEDED", color = accent)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (ready) "/storage/emulated/0/XENORA/" else "Full workspace access needed",
-            color = XenoraColors.TextPrimary,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(5.dp))
-        BodyText(
-            text = if (ready) {
-                "Xenora Tool can read and write the six workspace folders directly in shared storage."
-            } else {
-                "Grant All files access so the six folders live at /storage/emulated/0/XENORA/. Until then the app uses its private fallback folder with the same layout."
-            },
-            color = XenoraColors.TextSecondary,
-            fontSize = 12,
-            lineHeight = 17,
-        )
-        Spacer(Modifier.height(10.dp))
-        MonoText(
-            text = viewModel.workspaceRoot?.absolutePath ?: "Preparing workspace…",
-            color = XenoraColors.CyanSoft,
-            fontSize = 10,
-            maxLines = 3,
-        )
-        if (!ready && viewModel.usingFallback) {
-            Spacer(Modifier.height(4.dp))
-            BodyText(
-                text = "Active root is the app fallback. Files there are removed when the app is uninstalled.",
-                color = XenoraColors.Warning,
-                fontSize = 11,
-                lineHeight = 15,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        SecondaryButton(
-            text = "Review storage access",
-            onClick = onRequestStorage,
-            modifier = Modifier.fillMaxWidth(),
-            icon = Icons.Rounded.Shield,
-            compact = true,
-        )
-    }
-}
-
-@Composable
 private fun EngineCard(viewModel: XenoraViewModel) {
     XenoraCard(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +252,7 @@ private fun EngineCard(viewModel: XenoraViewModel) {
                 KeyValue("Engine version", status.version.version)
                 KeyValue("Lua compiler", status.version.lua)
                 KeyValue("Device ABIs", Build.SUPPORTED_ABIS.joinToString(", "))
-                KeyValue("Workspace root", if (viewModel.usingFallback) "App fallback" else "Shared storage")
+                KeyValue("Workspace root", "Shared storage")
             }
             is EngineStatus.Checking -> {
                 BodyText("Running the bundled engine's version check…", fontSize = 12)

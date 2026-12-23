@@ -31,7 +31,7 @@ import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.theme.XenoraColors
 
 @Composable
-fun WelcomeDialog(viewModel: XenoraViewModel, onDismiss: () -> Unit) {
+fun WelcomeDialog(onDismiss: () -> Unit) {
     XenoraDialog(
         kicker = "Welcome · Version ${BuildConfig.VERSION_NAME}",
         title = "Your local PAK & Lua workspace.",
@@ -110,12 +110,12 @@ fun WelcomeDialog(viewModel: XenoraViewModel, onDismiss: () -> Unit) {
             lineHeight = 20.sp,
         )
         Spacer(Modifier.height(13.dp))
-        val location = if (viewModel.usingFallback) {
-            "Full storage access is not granted yet, so the app is using its private fallback folder. Tap Review storage access in Settings to move to /storage/emulated/0/XENORA/."
-        } else {
-            "Files live in /storage/emulated/0/XENORA/. Open the Files tab to browse, edit and manage them."
-        }
-        Text(location, color = XenoraColors.TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+        Text(
+            text = "Files live in /storage/emulated/0/XENORA/. Open the Files tab to browse, edit and manage them.",
+            color = XenoraColors.TextSecondary,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+        )
     }
 }
 

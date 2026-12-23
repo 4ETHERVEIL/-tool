@@ -18,6 +18,7 @@ object ReleaseInfo {
         "Files: ORIGINAL WORKSPACE + browser dua panel dengan breadcrumb",
         "Editor teks bawaan, import file, activity log, dan manajemen penyimpanan",
         "Splash screen video layar penuh (tidak dapat dilewati) dan ikon aplikasi X tanpa lingkaran",
+        "Akses storage wajib diaktifkan saat pertama kali sebelum masuk aplikasi",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
         "Tanpa izin INTERNET — semua proses di perangkat",
     )

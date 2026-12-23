@@ -111,6 +111,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     private var importJob: Job? = null
 
     init {
+        storageGranted = repo.hasStorageAccess()
         refreshStorageAndWorkspace()
         refreshEngine()
         showWelcome = !prefs.welcomeSeen
@@ -341,6 +342,10 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Called on startup and whenever the activity resumes (after permissions). */
     fun refreshStorageAndWorkspace() {
+        // Update the gate state synchronously so returning from the system
+        // All files access page unlocks the app immediately.
+        storageGranted = repo.hasStorageAccess()
+        if (!storageGranted) return
         val wasFallback = usingFallback
         viewModelScope.launch {
             val ok = reloadWorkspaceNow()

@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.screens.SplashVideoScreen
+import com.xenora.tool.ui.screens.StorageAccessScreen
 import com.xenora.tool.ui.theme.XenoraTheme
 
 class MainActivity : ComponentActivity() {
@@ -45,10 +46,47 @@ class MainActivity : ComponentActivity() {
                 if (showSplash) {
                     SplashVideoScreen(onFinished = { showSplash = false })
                 } else {
-                    XenoraMainContent(viewModel = viewModel)
+                    XenoraRoot(viewModel = viewModel)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun XenoraRoot(viewModel: XenoraViewModel) {
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.refreshStorageAndWorkspace()
+    }
+    val requestStorage: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val direct = runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:${context.packageName}"),
+                    )
+                )
+            }.isSuccess
+            if (!direct) {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }.onFailure {
+                    viewModel.notify("Cannot open storage access settings on this device.")
+                }
+            }
+        } else {
+            permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
+    if (!viewModel.storageGranted) {
+        StorageAccessScreen(viewModel = viewModel, onRequestStorage = requestStorage)
+    } else {
+        XenoraMainContent(viewModel = viewModel)
     }
 }
 
@@ -72,12 +110,6 @@ private fun XenoraMainContent(viewModel: XenoraViewModel) {
         if (uri != null) viewModel.exportActivityLog(uri)
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        viewModel.refreshStorageAndWorkspace()
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -97,27 +129,6 @@ private fun XenoraMainContent(viewModel: XenoraViewModel) {
             // often typed as application/octet-stream. Extension
             // validation happens in WorkspaceRepository.importUri.
             importLauncher.launch(arrayOf("*/*"))
-        },
-        onRequestStorage = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val direct = runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:${context.packageName}"),
-                        )
-                    )
-                }.isSuccess
-                if (!direct) {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                    }.onFailure {
-                        viewModel.notify("Cannot open storage access settings on this device.")
-                    }
-                }
-            } else {
-                permissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }
         },
         onExportLog = {
             exportLauncher.launch("xenora-activity-log.json")

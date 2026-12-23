@@ -24,6 +24,7 @@ Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di G
 Fitur pendukung:
 
 - **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start dan tidak dapat dilewati (ketuk layar diabaikan, Back ditahan) sampai video selesai, lalu otomatis masuk ke aplikasi. Seluruh ikon (launcher, header, welcome dialog) memakai tanda **X** cyan dari ikon aplikasi di atas latar hitam polos (tanpa lingkaran).
+- **Gerbang akses storage** — setelah splash, pengguna wajib mengaktifkan akses storage lewat tombol **Review storage access**; tanpa izin tersebut menu utama tidak bisa dimasuki. Bagian akses storage di Settings sudah dihapus karena izin diaktifkan di awal.
 - **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan daftar fitur rilis saat ini di dalam aplikasi.
 - Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
 - Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
@@ -48,8 +49,8 @@ Saat pertama kali dijalankan, aplikasi membuat enam folder (case-sensitive, tanp
 └── RESULT_PAK/     # .pak hasil repack
 ```
 
-- Akses penuh memerlukan izin **All files access** (`MANAGE_EXTERNAL_STORAGE`) di Android 11+ atau izin storage di Android 8–10. Buka **Settings → Review storage access**.
-- Sebelum izin diberikan, aplikasi memakai fallback folder privat `Android/data/com.xenora.tool/files/XENORA/` dengan enam folder yang sama, dan otomatis pindah ke `/storage/emulated/0/XENORA/` setelah izin diberikan.
+- Akses penuh memerlukan izin **All files access** (`MANAGE_EXTERNAL_STORAGE`) di Android 11+ atau izin storage di Android 8–10.
+- Setelah splash selesai, aplikasi menampilkan layar wajib **Review storage access**. Selama izin belum diberikan, menu utama tidak dapat dimasuki; setelah izin diberikan dan kembali ke aplikasi, status dicek ulang otomatis dan aplikasi langsung masuk.
 
 ---
 
@@ -162,7 +163,7 @@ Unit test JVM: `./gradlew testDebugUnitTest`.
 ## Troubleshooting
 
 - **Settings → Native engine: UNAVAILABLE** — `libxenora_engine.so` tidak ada/terkompilasi untuk ABI perangkat. Jalankan `scripts/build-engine.sh` atau workflow GitHub Actions, lalu install ulang APK.
-- **Workspace memakai APP FALLBACK** — izin storage belum diberikan. Buka **Settings → Review storage access**, aktifkan **Allow access to manage all files** (Android 11+), lalu kembali ke app (status dicek ulang saat resume).
+- **Layar Review storage access muncul terus** — izin storage belum diberikan. Aktifkan **Allow access to manage all files** (Android 11+) atau izin storage (Android 8–10), lalu kembali ke aplikasi; status dicek ulang otomatis saat resume.
 - **Import gagal / ekstensi ditolak** — `PAK_ORIGINAL` hanya menerima `.pak`; `LUA_ORIGINAL` menerima `.lua`/`.luac`; `LUA_UNPACK` hanya `.lua`.
 - **Repack: “No files in EDITTED match entries…”** — pastikan hasil Compile Lua ada di `EDITTED/` dan strukturnya cocok dengan manifest (`<key>` persis, suffix path, atau basename unik). Cek jumlah **Matching EDITTED files** di panel Repack.
 - **Repack: “data does not fit the allocated slot”** — file yang diedit lebih besar dari slot entri aslinya. Repack bersifat patch in-place; kurangi ukuran file edit (mis. source Lua yang lebih ringkas) lalu compile dan repack ulang.
