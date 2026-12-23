@@ -1,6 +1,6 @@
-# Xenora Tool 1.1.0
+# Xenora Tool 1.1.1
 
-> **Download APK:** unduh `xenora-tool-1.1.0-release.apk` (release bertanda tangan) di halaman **[Releases](../../releases/latest)**. APK yang sama juga tersedia sebagai artifact `xenora-tool-1.1.0-release-apk` di tab **Actions**.
+> **Download APK:** unduh `xenora-tool-1.1.1-release.apk` (release bertanda tangan) di halaman **[Releases](../../releases/latest)**. APK yang sama juga tersedia sebagai artifact `xenora-tool-1.1.1-release-apk` di tab **Actions**.
 
 Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
 
@@ -8,7 +8,7 @@ Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent
 - **Files** — workspace `ORIGINAL WORKSPACE` + browser dua panel untuk enam folder `/storage/emulated/0/XENORA/`.
 - **Settings** — diagnostik engine, activity record, preferensi pemrosesan, cek update manual, dan info versi.
 
-Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.1.0`.
+Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.1.1`.
 
 ---
 
@@ -117,8 +117,8 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
    - mendekode keystore dari secret ke `keystore/xenora-release.jks` (tidak pernah di-commit);
    - menjalankan `./gradlew assembleRelease --no-daemon`;
    - memverifikasi signature APK dengan `apksigner` (DN `CN=XenoraDev` + SHA-256 sertifikat);
-   - mengunggah artifact **`xenora-tool-1.1.0-release-apk`** yang berisi `app-release.apk`;
-   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.1.0-release.apk`** di GitHub Release `v1.1.0` (`gh release upload --clobber`), memperbarui judul + keterangan rilis dari daftar `FEATURES` di `core/ReleaseInfo.kt`, dan memindahkan tag `v1.1.0` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
+   - mengunggah artifact **`xenora-tool-1.1.1-release-apk`** yang berisi `app-release.apk`;
+   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.1.1-release.apk`** di GitHub Release `v1.1.1` (`gh release upload --clobber`), memperbarui judul + keterangan rilis dari daftar `FEATURES` di `core/ReleaseInfo.kt`, dan memindahkan tag `v1.1.1` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
 5. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
 > Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.
@@ -156,7 +156,7 @@ Unit test JVM: `./gradlew testDebugUnitTest`.
 - **Link Owner / Community** — edit `app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
 - **Daftar fitur About** — edit `app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES`). Samakan isinya dengan catatan Release GitHub setiap kali versi baru dirilis; About membaca daftar ini dari dalam APK, sedangkan cek update memakai GitHub API hanya untuk metadata rilis dan URL APK.
 - **Nama aplikasi** — `app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
-- **Versi** — `versionName = "1.1.0"` di `app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
+- **Versi** — `versionName = "1.1.1"` di `app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `app/build.gradle.kts` dan `namespace`.
 
 ---

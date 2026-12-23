@@ -1,4 +1,4 @@
-# Third-party notices — Xenora Tool 1.1.0
+# Third-party notices — Xenora Tool 1.1.1
 
 Xenora Tool bundles a native engine (`libxenora_engine.so`) built from
 `engine/` plus open-source components. The original license texts are kept
