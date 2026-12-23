@@ -1,7 +1,8 @@
-# Gradle
+# Gradle (root and module build directories only, so source folders that
+# happen to be named "build" — e.g. vendor/unluac/src/ast/build — are tracked)
 .gradle/
-build/
-**/build/
+/build/
+/*/build/
 local.properties
 *.iml
 .idea/
