@@ -47,7 +47,7 @@ import kotlin.math.roundToInt
 fun UpdateDialog(viewModel: XenoraViewModel) {
     val info = viewModel.updateInfo ?: return
     val phase = viewModel.updatePhase
-    val dismissible = phase != UpdatePhase.DOWNLOADING
+    val dismissible = phase == UpdatePhase.READY
 
     val kicker = when (phase) {
         UpdatePhase.DOWNLOADING -> "Mengunduh update"
@@ -68,21 +68,13 @@ fun UpdateDialog(viewModel: XenoraViewModel) {
         onDismiss = { if (dismissible) viewModel.dismissUpdateDialog() },
         footer = {
             when (phase) {
-                UpdatePhase.AVAILABLE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        text = "Update sekarang",
-                        onClick = viewModel::startUpdateDownload,
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Rounded.Download,
-                        compact = true,
-                    )
-                    SecondaryButton(
-                        text = "Nanti",
-                        onClick = viewModel::dismissUpdateDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        compact = true,
-                    )
-                }
+                UpdatePhase.AVAILABLE -> PrimaryButton(
+                    text = "Update sekarang",
+                    onClick = viewModel::startUpdateDownload,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Download,
+                    compact = true,
+                )
                 UpdatePhase.DOWNLOADING -> SecondaryButton(
                     text = "Batalkan",
                     onClick = viewModel::cancelUpdateDownload,
@@ -104,21 +96,13 @@ fun UpdateDialog(viewModel: XenoraViewModel) {
                         compact = true,
                     )
                 }
-                UpdatePhase.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        text = "Coba unduh lagi",
-                        onClick = viewModel::startUpdateDownload,
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Rounded.Refresh,
-                        compact = true,
-                    )
-                    SecondaryButton(
-                        text = "Nanti",
-                        onClick = viewModel::dismissUpdateDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        compact = true,
-                    )
-                }
+                UpdatePhase.FAILED -> PrimaryButton(
+                    text = "Coba unduh lagi",
+                    onClick = viewModel::startUpdateDownload,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Refresh,
+                    compact = true,
+                )
                 else -> Unit
             }
         },
