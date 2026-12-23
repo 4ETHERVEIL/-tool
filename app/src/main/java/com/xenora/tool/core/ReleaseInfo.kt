@@ -19,7 +19,7 @@ object ReleaseInfo {
         "Splash screen video layar penuh (tidak dapat dilewati) dan ikon aplikasi X tanpa lingkaran",
         "Menu Studio: tampilan awal berisi video banner di atas Choose a tool, PAK Tool, Lua Tool, Workspace snapshot, dan Community; klik tool langsung membuka tampilan Unpack/Repack atau Decompile/Compile dengan Guided flow dan Workspace snapshot",
         "Akses storage wajib diaktifkan saat pertama kali sebelum masuk aplikasi",
-        "Update otomatis: cek rilis GitHub saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
+        "Update otomatis: cek versi terbaru saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
         "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk cek update dan unduh APK",
     )

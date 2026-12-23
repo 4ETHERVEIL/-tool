@@ -267,7 +267,7 @@ private fun EngineCard(viewModel: XenoraViewModel) {
                 )
                 Spacer(Modifier.height(6.dp))
                 BodyText(
-                    text = "Build the native engine with scripts/build-engine.sh (or the GitHub Actions workflow) so libxenora_engine.so is packaged in the APK.",
+                    text = "Build the native engine with scripts/build-engine.sh so libxenora_engine.so is packaged in the APK.",
                     color = XenoraColors.TextSecondary,
                     fontSize = 11,
                     lineHeight = 16,

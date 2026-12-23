@@ -155,7 +155,7 @@ private fun AvailableBody(info: UpdateInfo) {
     }
     Spacer(Modifier.height(13.dp))
     Text(
-        text = "Unduh langsung di dalam aplikasi dengan bilah progres — setelah selesai, pemasang Android akan terbuka otomatis tanpa membuka link GitHub.",
+        text = "Unduh langsung di dalam aplikasi dengan bilah progres — setelah selesai, pemasang Android akan terbuka otomatis.",
         color = XenoraColors.TextSecondary,
         fontSize = 12.sp,
         lineHeight = 18.sp,

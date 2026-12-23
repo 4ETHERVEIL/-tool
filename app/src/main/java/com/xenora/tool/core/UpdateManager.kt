@@ -89,7 +89,7 @@ object UpdateManager {
         try {
             val code = connection.responseCode
             if (code == 404) return null
-            if (code !in 200..299) throw IOException("GitHub HTTP $code")
+            if (code !in 200..299) throw IOException("Server update HTTP $code")
             val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val json = JSONObject(payload)
             val tagName = json.optString("tag_name").trim()
