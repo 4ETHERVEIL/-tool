@@ -25,13 +25,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xenora.tool.core.AppLinks
 import com.xenora.tool.core.EngineStatus
 import com.xenora.tool.core.TaskPhase
 import com.xenora.tool.core.TaskRunState
@@ -83,10 +87,17 @@ fun StudioScreen(
     viewModel: XenoraViewModel,
     onImport: (String) -> Unit,
     onOpenBrowser: (String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val group = viewModel.studioGroup
     if (group == null) {
-        ToolChooserScreen(viewModel = viewModel, onOpenBrowser = onOpenBrowser)
+        ToolChooserScreen(
+            viewModel = viewModel,
+            onOpenBrowser = onOpenBrowser,
+            onOpenUrl = onOpenUrl,
+            onOpenAbout = onOpenAbout,
+        )
     } else {
         ToolWorkspaceScreen(
             viewModel = viewModel,
@@ -98,11 +109,13 @@ fun StudioScreen(
     }
 }
 
-/** Studio start screen: PAK Tool and Lua Tool choices plus the workspace snapshot. */
+/** Studio start screen: video banner, PAK/Lua tools, workspace snapshot and community. */
 @Composable
 private fun ToolChooserScreen(
     viewModel: XenoraViewModel,
     onOpenBrowser: (String) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -111,6 +124,9 @@ private fun ToolChooserScreen(
             .verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
     ) {
+        StudioBannerVideo()
+        Spacer(Modifier.height(18.dp))
+
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Kicker("Choose a tool")
@@ -142,6 +158,8 @@ private fun ToolChooserScreen(
 
         Spacer(Modifier.height(20.dp))
         WorkspaceSnapshotCard(viewModel = viewModel, onOpenBrowser = onOpenBrowser)
+        Spacer(Modifier.height(20.dp))
+        CommunityCard(onOpenUrl = onOpenUrl, onOpenAbout = onOpenAbout)
     }
 }
 
@@ -1104,5 +1122,48 @@ private fun WorkspaceSnapshotCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CommunityCard(
+    onOpenUrl: (String) -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    XenoraCard(modifier = Modifier.fillMaxWidth()) {
+        Kicker("Community")
+        Spacer(Modifier.height(5.dp))
+        Text("Built for modders.", color = XenoraColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(5.dp))
+        BodyText(
+            text = "No uploads, no telemetry, no background downloads. Everything is processed by the engine bundled inside this app.",
+            color = XenoraColors.TextSecondary,
+            fontSize = 12,
+            lineHeight = 17,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LinkPill("Owner", Icons.Rounded.Person) { onOpenUrl(AppLinks.OWNER_URL) }
+            LinkPill("Community", Icons.Rounded.ChatBubbleOutline) { onOpenUrl(AppLinks.COMMUNITY_URL) }
+            LinkPill("About", Icons.Rounded.Info) { onOpenAbout() }
+        }
+    }
+}
+
+@Composable
+private fun LinkPill(label: String, icon: ImageVector, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(XenoraColors.SurfaceRaised)
+            .border(1.dp, XenoraColors.Border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = XenoraColors.Cyan, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = XenoraColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }

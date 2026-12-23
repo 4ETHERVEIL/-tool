@@ -78,6 +78,8 @@ fun XenoraApp(
                             viewModel = viewModel,
                             onImport = onPickFiles,
                             onOpenBrowser = { path -> viewModel.openWorkspaceBrowser(path) },
+                            onOpenUrl = onOpenUrl,
+                            onOpenAbout = { showAbout = true },
                         )
                         MainTab.FILES -> FilesScreen(
                             viewModel = viewModel,
