@@ -1,0 +1,16 @@
+[package]
+name = "yargi-lua"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Native Lua 5.3 bytecode parser and decompiler for PUBG Mobile chunks"
+
+[dependencies]
+yargi-core = { path = "../yargi-core" }
+thiserror = "2.0.20"
+unluac = "1.4.5"
+
+[dev-dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"

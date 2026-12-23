@@ -1,0 +1,64 @@
+{
+  "pak_file": "edge.pak",
+  "version": 12,
+  "mount_point": "Game/Edge/",
+  "sanitized_mount_point": "Game/Edge",
+  "files": {
+    "Game/Edge/exact64k.bin": {
+      "sha256": "4acdb99128435cdb033668d3bcd1f44dec64d18e7a5922c6df651d040496e01b",
+      "size": 65536,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 1,
+      "uncompressed_size": 65536,
+      "block_order": [
+        0
+      ]
+    },
+    "Game/Edge/justover.bin": {
+      "sha256": "d8fc186156532cfe5513c1ad1b206a377ef21a580b94f8b62bf97475e364a4ea",
+      "size": 65537,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 2,
+      "uncompressed_size": 65537,
+      "block_order": [
+        0,
+        1
+      ]
+    },
+    "Game/Edge/deep/a/b/c/d/e/file.lua": {
+      "sha256": "a5998eb638b7d676dd8b2ee7de4504af17afb3ba9dde3c15a74924f01d13e274",
+      "size": 38,
+      "compression_method": 0,
+      "compression_method_name": "CM_NONE",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 0,
+      "uncompressed_size": 38,
+      "block_order": []
+    },
+    "Game/Edge/foo bar/qux baz.ini": {
+      "sha256": "6c7d08a0c46d8a51f66be661e40ca1b2441390c3474bae64b97c12042e9f76ad",
+      "size": 4000,
+      "compression_method": 1,
+      "compression_method_name": "CM_ZLIB",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 1,
+      "uncompressed_size": 4000,
+      "block_order": [
+        0
+      ]
+    }
+  },
+  "dict_sha256": null
+}

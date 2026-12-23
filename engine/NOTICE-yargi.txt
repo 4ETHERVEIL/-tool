@@ -1,0 +1,27 @@
+YARGI ENGINE
+Copyright 2026 YARGI ENGINE contributors
+
+This product includes software developed by third parties. The original
+copyright notices and license texts remain in their respective directories.
+
+Third-party components
+----------------------
+
+1. unluac-rs
+   - Vendored at: rust/vendor/unluac
+   - Upstream: https://github.com/x3zvawq/unluac-rs
+   - License: MIT (see rust/vendor/unluac/LICENSE.txt)
+   - Local patches are documented in rust/vendor/unluac/PATCHES.md
+
+2. Rust crate dependencies
+   - Listed in rust/Cargo.lock with their own licenses; each crate keeps its
+     license text in the cargo registry package.
+   - Notable native dependency: zstd (BSD-3-Clause / MIT), linked through the
+     `zstd` crate.
+
+3. Lua 5.3
+   - The Lua 5.3 language and bytecode format are used for the decompiler
+     pipeline. Lua is Copyright (C) 1994-2020 Lua.org, PUC-Rio, MIT license.
+
+Game assets, PAK archives, license keys and other proprietary data are NOT
+distributed with this repository.

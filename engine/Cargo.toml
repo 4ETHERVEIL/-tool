@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/xenora-engine",
+    "crates/yargi-core",
+    "crates/yargi-lua",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+# The vendored `unluac` crate requires edition 2024 / Rust 1.94.
+rust-version = "1.94"
+license = "Apache-2.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+# `unwind` is required: the Lua decompiler isolates per-file panics with
+# `catch_unwind`, so one bad chunk cannot abort a whole batch.
+panic = "unwind"
+strip = true
+
+[patch.crates-io]
+unluac = { path = "vendor/unluac" }

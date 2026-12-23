@@ -1,0 +1,22 @@
+[package]
+name = "xenora-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Xenora Tool native engine: PAK unpack/repack, Lua decompile/compile"
+
+[[bin]]
+name = "xenora-engine"
+path = "src/main.rs"
+
+[dependencies]
+yargi-core = { path = "../yargi-core" }
+yargi-lua = { path = "../yargi-lua" }
+rayon = "1.10.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+walkdir = "2.5.1"
+
+[build-dependencies]
+cc = "1.2"

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Hexagonal frame -->
+    <path
+        android:fillColor="#0B0D10"
+        android:strokeColor="#56E8E2"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M54,21 L82,37 L82,71 L54,87 L26,71 L26,37 Z" />
+    <!-- Stylised N mark -->
+    <path
+        android:fillColor="#56E8E2"
+        android:pathData="M39.5,72 L39.5,37 L47.2,37 L61.2,57.8 L61.2,37 L68.5,37 L68.5,72 L60.8,72 L46.8,51.2 L46.8,72 Z" />
+    <!-- Small signal notch -->
+    <path
+        android:fillColor="#9CF3EE"
+        android:pathData="M70.5,26.5 L75.5,23.5 L75.5,28.5 Z" />
+</vector>

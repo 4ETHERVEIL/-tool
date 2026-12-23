@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path
+        name="xenora_external"
+        path="XENORA/" />
+    <external-files-path
+        name="xenora_app_external"
+        path="." />
+    <files-path
+        name="xenora_internal"
+        path="." />
+    <cache-path
+        name="xenora_cache"
+        path="." />
+</paths>

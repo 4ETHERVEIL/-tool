@@ -1,0 +1,104 @@
+{
+  "pak_file": "basic.pak",
+  "version": 12,
+  "mount_point": "Game/Content/../",
+  "sanitized_mount_point": "Game/Content",
+  "files": {
+    "Game/Content/docs/readme.txt": {
+      "sha256": "855dc9715684bd79c9606d233a2278b1efce9992b587f6f3b0592bee85e618fe",
+      "size": 209,
+      "compression_method": 0,
+      "compression_method_name": "CM_NONE",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 0,
+      "uncompressed_size": 209,
+      "block_order": []
+    },
+    "Game/Content/data/blob_zlib.bin": {
+      "sha256": "b78e5c2b0b1269e80969c7a187eb39473536eb871a0b2f72c51a41eff8eb0cbd",
+      "size": 20480,
+      "compression_method": 1,
+      "compression_method_name": "CM_ZLIB",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 1,
+      "uncompressed_size": 20480,
+      "block_order": [
+        0
+      ]
+    },
+    "Game/Content/data/blob_zstd.bin": {
+      "sha256": "8ac09560ccec447426c88895f72234b92ce65cd47a8fd7ba1cd48765e82ed306",
+      "size": 51200,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 1,
+      "uncompressed_size": 51200,
+      "block_order": [
+        0
+      ]
+    },
+    "Game/Content/data/multi_zstd.bin": {
+      "sha256": "194af4eb27e88fb2a16c7766e9a3e0202549d47e97be03cb8399132358667708",
+      "size": 200000,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 4,
+      "uncompressed_size": 200000,
+      "block_order": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "Game/Content/data/plain_sm4.bin": {
+      "sha256": "8addcea5029d19c2220dff180c437ca4ae3332388542971ce1bd384527ca9436",
+      "size": 784,
+      "compression_method": 0,
+      "compression_method_name": "CM_NONE",
+      "encryption_method": 4,
+      "encryption_method_name": "EM_SM4_4",
+      "encrypted": true,
+      "num_blocks": 0,
+      "uncompressed_size": 784,
+      "block_order": []
+    },
+    "Game/Content/dizin/alt dizin/türkçe dosya.dat": {
+      "sha256": "75904106ba4d96342d21e444c02049210b8baf5a708d98b305185c747bee5087",
+      "size": 8192,
+      "compression_method": 1,
+      "compression_method_name": "CM_ZLIB",
+      "encryption_method": 1,
+      "encryption_method_name": "EM_SIMPLE1",
+      "encrypted": true,
+      "num_blocks": 1,
+      "uncompressed_size": 8192,
+      "block_order": [
+        0
+      ]
+    },
+    "Game/Content/empty.bin": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "compression_method": 0,
+      "compression_method_name": "CM_NONE",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 0,
+      "uncompressed_size": 0,
+      "block_order": []
+    }
+  },
+  "dict_sha256": null
+}

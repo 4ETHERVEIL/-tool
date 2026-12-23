@@ -1,0 +1,40 @@
+{
+  "pak_file": "zsdic_test.pak",
+  "version": 12,
+  "mount_point": "Mount/",
+  "sanitized_mount_point": "Mount",
+  "files": {
+    "Mount/x/img.bin": {
+      "sha256": "be8e1dab342782a761e85c29d30bef01ab3644989bb74e9933978977ac84bd40",
+      "size": 135393,
+      "compression_method": 8,
+      "compression_method_name": "CM_ZSTD_DICT",
+      "encryption_method": 0,
+      "encryption_method_name": "NONE",
+      "encrypted": false,
+      "num_blocks": 3,
+      "uncompressed_size": 135393,
+      "block_order": [
+        0,
+        1,
+        2
+      ]
+    },
+    "Mount/x/img2.bin": {
+      "sha256": "606e05df80b0739b1466411caf26393a4cd08272c73096fb07111a1388724cc8",
+      "size": 66535,
+      "compression_method": 8,
+      "compression_method_name": "CM_ZSTD_DICT",
+      "encryption_method": 4,
+      "encryption_method_name": "EM_SM4_4",
+      "encrypted": true,
+      "num_blocks": 2,
+      "uncompressed_size": 66535,
+      "block_order": [
+        0,
+        1
+      ]
+    }
+  },
+  "dict_sha256": "c1925d6b9315e92e5ed31b35f38bc10db5b29199e194cb5a037997167bfc38d0"
+}

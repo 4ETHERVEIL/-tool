@@ -1,0 +1,89 @@
+{
+  "pak_file": "enc_sm4.pak",
+  "version": 12,
+  "mount_point": "",
+  "sanitized_mount_point": "",
+  "files": {
+    "a/one.bin": {
+      "sha256": "daae3cf65e7fcdc3f68c92641c41963170bf23047c6d57cb966e7900b40a95bf",
+      "size": 208953,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 2,
+      "encryption_method_name": "EM_SM4_2",
+      "encrypted": true,
+      "num_blocks": 4,
+      "uncompressed_size": 208953,
+      "block_order": [
+        3,
+        0,
+        1,
+        2
+      ]
+    },
+    "a/two.bin": {
+      "sha256": "2ee1a7fa41ae4e00d92dffdbe156b1bc1e52425ffefcb3c2514c16eb66c75e1a",
+      "size": 185393,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 32,
+      "encryption_method_name": "EM_SM4_NEW_32",
+      "encrypted": true,
+      "num_blocks": 3,
+      "uncompressed_size": 185393,
+      "block_order": [
+        0,
+        1,
+        2
+      ]
+    },
+    "a/three.bin": {
+      "sha256": "95cf15ffd49bb003f16d28ff9aaa24c34790ff2141726c055e3c9d063491c900",
+      "size": 66313,
+      "compression_method": 1,
+      "compression_method_name": "CM_ZLIB",
+      "encryption_method": 16,
+      "encryption_method_name": "EM_SIMPLE2",
+      "encrypted": true,
+      "num_blocks": 2,
+      "uncompressed_size": 66313,
+      "block_order": [
+        0,
+        1
+      ]
+    },
+    "a/four.bin": {
+      "sha256": "22e8065aebbb56e98094a74a62f97a8858c5aa8ee64b51ce8a96c3da2581eb74",
+      "size": 40000,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 40,
+      "encryption_method_name": "EM_SM4_NEW_40",
+      "encrypted": true,
+      "num_blocks": 1,
+      "uncompressed_size": 40000,
+      "block_order": [
+        0
+      ]
+    },
+    "a/five.bin": {
+      "sha256": "def65ae6aeee465c6d7db39f025441e1b14e8e08145f1397093ea0b39971de0c",
+      "size": 295477,
+      "compression_method": 6,
+      "compression_method_name": "CM_ZSTD",
+      "encryption_method": 33,
+      "encryption_method_name": "EM_SM4_NEW_33",
+      "encrypted": true,
+      "num_blocks": 5,
+      "uncompressed_size": 295477,
+      "block_order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  },
+  "dict_sha256": null
+}

@@ -1,0 +1,160 @@
+# Xenora Tool 1.0.0
+
+Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
+
+- **Studio** — 4 tugas nyata: Unpack PAK, Repack PAK, Decompile Lua, Compile Lua.
+- **Files** — workspace `ORIGINAL WORKSPACE` + browser dua panel untuk enam folder `/storage/emulated/0/XENORA/`.
+- **Settings** — kontrol akses storage, diagnostik engine, activity record, preferensi pemrosesan, dan info versi.
+
+Repo ini berisi **source code saja, bukan file APK**. APK dibangun otomatis di GitHub Actions (atau secara lokal) dengan nama tetap `app-debug.apk`, `applicationId com.xenora.tool`, dan `versionName 1.0.0` tanpa suffix debug.
+
+---
+
+## Fitur
+
+| Tugas | Input | Output | Engine |
+| --- | --- | --- | --- |
+| **Unpack PAK** | `PAK_ORIGINAL/*.pak` | `PAK_UNPACK/<nama>/…` + `manifest.json` | `yargi-core` (PAK v5–v14, kompresi zstd/zlib, enkripsi AES/SM4/ZUC) |
+| **Decompile Lua** | `LUA_ORIGINAL/` dan opsional `PAK_UNPACK/` (`.lua` / `.luac`) | `LUA_UNPACK/<label>/<path>.lua` (mirror, `.luac` → `.lua`) | `yargi-lua` + `unluac` in-process (fallback ketat → ignore-debug → permissive) |
+| **Compile Lua** | semua `.lua` di `LUA_UNPACK/` | `EDITTED/<path>.lua` (bytecode) | Lua 5.3.6 asli + transformasi PUBG atau mode standar |
+| **Repack PAK** | `PAK_ORIGINAL/<nama>.pak` + `PAK_UNPACK/<nama>/` + `EDITTED/` | `RESULT_PAK/<nama>.pak` | `yargi-core::repack` (patch slot di tempat, verifikasi default aktif) |
+
+Fitur pendukung:
+
+- Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
+- Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
+- Editor teks bawaan (UTF-8) untuk file `.lua`, `.json`, `.ini`, `.txt`, dll.; file biner/terlalu besar menampilkan info, share, buka dengan aplikasi lain, dan hapus (dengan konfirmasi).
+- Activity record lokal (maksimal 200 entri) + ekspor JSON lewat document picker.
+- Preferensi: verifikasi repack, fast repack levels, scan `PAK_UNPACK` saat decompile, mode compile (`PUBG Mobile` / `Standard Lua 5.3`), suara selesai.
+- **Tanpa izin `INTERNET`**, tanpa analytics, tanpa upload.
+
+---
+
+## Struktur workspace
+
+Saat pertama kali dijalankan, aplikasi membuat enam folder (case-sensitive, tanpa file/folder tambahan) di:
+
+```
+/storage/emulated/0/XENORA/
+├── PAK_ORIGINAL/   # .pak asli — tidak pernah ditimpa
+├── PAK_UNPACK/     # hasil unpack: <nama>/… + manifest.json
+├── LUA_ORIGINAL/   # input .lua / .luac untuk decompile
+├── LUA_UNPACK/     # source Lua hasil decompile / siap edit
+├── EDITTED/        # hasil compile Lua / file edit untuk repack
+└── RESULT_PAK/     # .pak hasil repack
+```
+
+- Akses penuh memerlukan izin **All files access** (`MANAGE_EXTERNAL_STORAGE`) di Android 11+ atau izin storage di Android 8–10. Buka **Settings → Review storage access**.
+- Sebelum izin diberikan, aplikasi memakai fallback folder privat `Android/data/com.xenora.tool/files/XENORA/` dengan enam folder yang sama, dan otomatis pindah ke `/storage/emulated/0/XENORA/` setelah izin diberikan.
+
+---
+
+## Arsitektur
+
+```
+app/                      Aplikasi Android (Kotlin + Jetpack Compose Material 3)
+  src/main/java/com/xenora/tool/
+    MainActivity.kt       Edge-to-edge, picker import/export, izin storage
+    core/                 Workspace, EngineRunner, Prefs, ActivityLog, AppLinks, dll.
+    ui/                   XenoraViewModel, XenoraApp, layar & komponen Compose
+engine/                   Workspace Rust (native engine)
+  crates/xenora-engine/   CLI engine + protokol NDJSON + kompilasi Lua + transformasi PUBG
+  crates/yargi-core/      Reader/extractor/repacker PAK Tencent (Apache-2.0)
+  crates/yargi-lua/       Parser & decompiler Lua 5.3 (Apache-2.0)
+  vendor/unluac/          unluac-rs (MIT, di-patch lokal)
+  third_party/lua-5.3.6/  Source Lua 5.3.6 (MIT) + lua_shim.c
+scripts/build-engine.sh   Cross-compile engine → jniLibs/<abi>/libxenora_engine.so
+.github/workflows/build.yml  CI: test engine → build .so → assembleDebug → upload APK
+```
+
+- Engine dibangun sebagai **executable PIE** untuk `arm64-v8a` dan `x86_64`, lalu dikemas sebagai `libxenora_engine.so` (`extractNativeLibs=true`, `useLegacyPackaging=true`). Kotlin menjalankannya lewat `ProcessBuilder` dari `applicationInfo.nativeLibraryDir`.
+- Komunikasi memakai **NDJSON** di stdout: `progress`, `log`, `result`, `error`. Stderr ditangkap untuk diagnostik; exit code non-nol saat gagal.
+- Perintah engine:
+  - `version`
+  - `unpack --pak <file> --out <dir> [--clean]`
+  - `decompile --out <dir> --source <label>=<folder> [--source …]`
+  - `compile --input <dir> --out <dir> --mode pubg|standard [--strip]`
+  - `repack --pak <file> --unpacked <dir> --edited <dir> --out <file> --work <dir> [--fast] [--no-verify]`
+
+### Aturan pencocokan Repack
+
+File di `EDITTED/` dipetakan ke key `manifest.json` dengan urutan:
+
+1. Relative path persis sama.
+2. Suffix terpanjang pada batas `/` (contoh `PAK_UNPACK/game/a.lua` → `game/a.lua`).
+3. Fallback case-insensitive (suffix lalu basename jika hanya ada satu kandidat).
+
+File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json`, lalu `repack` dijalankan dan folder kerja dibersihkan. Jika tidak ada file yang cocok, tugas gagal dengan pesan yang jelas. `PAK_ORIGINAL` tidak pernah ditulis.
+
+> **Batas ukuran slot:** `repack` mem-patch isi file di dalam slot entri PAK asli (tanpa membangun ulang indeks PAK). Payload hasil kompresi/enkripsi harus muat di slot tersebut. Jika file edit lebih besar dari slot, entri dilaporkan gagal dengan pesan `data does not fit the allocated slot` dan tidak ada file hasil yang ditulis. Untuk Lua, kecilkan perubahan atau kompilasi ulang source yang ukurannya mendekati aslinya.
+
+### Catatan Compile Lua mode PUBG
+
+- Mode **PUBG Mobile** (default) mengompilasi source dengan compiler Lua 5.3.6 stok, lalu menerapkan invers dari transformasi `restore` YARGI: rotasi opcode low-6-bit, XOR string dengan `STRING_KEY`, dan line info delta ala Lua 5.4 + `abslineinfo`. Header dinormalisasi ke layout `size_t` 32-bit yang dipakai chunk PUBG.
+- Round-trip `obfuscate → restore → decompile` diuji di unit test engine, tetapi **penerimaan di dalam game tidak dapat dijamin**. Selalu uji PAK hasil repack di perangkat/game target. Gunakan mode **Standard Lua 5.3** jika membutuhkan bytecode Lua standar.
+
+---
+
+## Build lewat GitHub Actions (disarankan)
+
+1. Buat repo baru di GitHub, lalu unggah seluruh isi folder proyek ini ke branch `main` (pastikan folder `.github/`, `gradle/`, `gradlew`, `scripts/`, `engine/`, dan `app/` ikut terunggah).
+2. Buka tab **Actions** → workflow **Build Xenora Tool APK** berjalan otomatis pada push/PR, atau klik **Run workflow** (`workflow_dispatch`).
+3. Workflow akan:
+   - memasang JDK 17, Android SDK (platform 35, build-tools 35.0.0, NDK 27.2.12479018), dan Rust stable + target `aarch64-linux-android`, `x86_64-linux-android`;
+   - menjalankan `cargo test -p xenora-engine`;
+   - menjalankan `bash scripts/build-engine.sh` untuk menghasilkan `app/src/main/jniLibs/arm64-v8a/libxenora_engine.so` dan `app/src/main/jniLibs/x86_64/libxenora_engine.so`;
+   - menjalankan `./gradlew assembleDebug --no-daemon`;
+   - mengunggah artifact **`xenora-tool-1.0.0-debug-apk`** yang berisi `app-debug.apk`.
+4. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-debug.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64.
+
+> Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`scripts/build-engine.sh`.
+
+### Build lokal
+
+Kebutuhan: JDK 17, Android SDK Platform 35 + Build-Tools 35.0.0, Android NDK r26+ (disarankan 27.2.12479018), Rust stable ≥ 1.94.
+
+```bash
+rustup target add aarch64-linux-android x86_64-linux-android
+
+# 1. Uji engine (opsional tapi disarankan)
+cd engine && cargo test -p xenora-engine -- --nocapture && cd ..
+
+# 2. Bangun native engine (butuh ANDROID_NDK_HOME / ANDROID_HOME)
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+bash scripts/build-engine.sh
+
+# 3. Bangun APK
+chmod +x gradlew
+./gradlew assembleDebug
+# hasil: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Jika izin execute hilang setelah mengunggah lewat web GitHub, gunakan `bash ./gradlew assembleDebug` (workflow Actions sudah mengatur `chmod +x` otomatis).
+
+Unit test JVM: `./gradlew testDebugUnitTest`.
+
+---
+
+## Kustomisasi sebelum build
+
+- **Link Owner / Community / About** — edit `app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL`, `COMMUNITY_URL`, `ABOUT_URL`). Nilai saat ini adalah placeholder.
+- **Nama aplikasi** — `app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
+- **Versi** — `versionName = "1.0.0"` di `app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
+- **Package/applicationId** — `com.xenora.tool` di `app/build.gradle.kts` dan `namespace`.
+
+---
+
+## Troubleshooting
+
+- **Settings → Native engine: UNAVAILABLE** — `libxenora_engine.so` tidak ada/terkompilasi untuk ABI perangkat. Jalankan `scripts/build-engine.sh` atau workflow GitHub Actions, lalu install ulang APK.
+- **Workspace memakai APP FALLBACK** — izin storage belum diberikan. Buka **Settings → Review storage access**, aktifkan **Allow access to manage all files** (Android 11+), lalu kembali ke app (status dicek ulang saat resume).
+- **Import gagal / ekstensi ditolak** — `PAK_ORIGINAL` hanya menerima `.pak`; `LUA_ORIGINAL` menerima `.lua`/`.luac`; `LUA_UNPACK` hanya `.lua`.
+- **Repack: “No files in EDITTED match entries…”** — pastikan hasil Compile Lua ada di `EDITTED/` dan strukturnya cocok dengan manifest (`<key>` persis, suffix path, atau basename unik). Cek jumlah **Matching EDITTED files** di panel Repack.
+- **Repack: “data does not fit the allocated slot”** — file yang diedit lebih besar dari slot entri aslinya. Repack bersifat patch in-place; kurangi ukuran file edit (mis. source Lua yang lebih ringkas) lalu compile dan repack ulang.
+- **Proses terlalu lama** — gunakan tombol **Cancel** di kartu tugas; proses engine dihentikan dan activity record mencatat pembatalan. Aktifkan **Fast repack levels** di Options untuk kompresi lebih cepat.
+
+---
+
+## Lisensi
+
+Kode proyek: Apache-2.0 (lihat `LICENSE`). Komponen pihak ketiga: lihat `THIRD_PARTY_NOTICES.md` dan file lisensi di `engine/`.
