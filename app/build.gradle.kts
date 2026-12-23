@@ -37,8 +37,8 @@ android {
         applicationId = "com.xenora.tool"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             // The native engine is built for these ABIs by scripts/build-engine.sh.
@@ -59,7 +59,7 @@ android {
 
     buildTypes {
         debug {
-            // Keep the exact 1.0.0 version and com.xenora.tool application id.
+            // Keep the exact 1.1.0 version and com.xenora.tool application id.
         }
         release {
             isMinifyEnabled = false
