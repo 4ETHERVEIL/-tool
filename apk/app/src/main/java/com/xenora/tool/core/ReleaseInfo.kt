@@ -8,10 +8,10 @@ package com.xenora.tool.core
  */
 object ReleaseInfo {
     val UPDATE_HIGHLIGHTS: List<String> = listOf(
-        "Layar tamper menampilkan UID perangkat",
-        "Screenshot laporan crack dikirim otomatis ke Telegram",
-        "Screenshot hanya diambil sekali per UID crack",
-        "Ban, maintenance, dan update tetap berjalan seperti biasa",
+        "Layar tamper menampilkan UID dan screenshot dikirim otomatis ke Telegram",
+        "Laporan tamper diantrekan dan dicoba ulang otomatis saat offline",
+        "Layar blokir menampilkan alasan ban dan sisa waktu",
+        "UID bisa disalin cepat dari header dan layar blokir",
     )
 
     val FEATURES: List<String> = listOf(

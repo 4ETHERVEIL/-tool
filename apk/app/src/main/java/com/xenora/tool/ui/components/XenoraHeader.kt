@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Settings
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +39,7 @@ import com.xenora.tool.BuildConfig
 import com.xenora.tool.R
 import com.xenora.tool.core.EngineStatus
 import com.xenora.tool.core.MainTab
+import com.xenora.tool.core.UidClipboard
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.theme.XenoraColors
 
@@ -62,6 +65,7 @@ fun XenoraMark(modifier: Modifier = Modifier, size: Int = 40) {
 
 @Composable
 fun XenoraHeader(viewModel: XenoraViewModel) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -103,27 +107,39 @@ fun XenoraHeader(viewModel: XenoraViewModel) {
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "UID",
+                    text = "UID · SALIN",
                     color = XenoraColors.TextTertiary,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.2.sp,
+                    letterSpacing = 1.0.sp,
                 )
                 Spacer(Modifier.height(3.dp))
                 val uidShape = RoundedCornerShape(9.dp)
-                Text(
-                    text = viewModel.deviceUid,
-                    color = XenoraColors.CyanSoft,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                Row(
                     modifier = Modifier
                         .clip(uidShape)
                         .background(XenoraColors.SurfaceRaised)
                         .border(1.dp, XenoraColors.Border, uidShape)
+                        .clickable { UidClipboard.copy(context, viewModel.deviceUid) }
                         .padding(horizontal = 8.dp, vertical = 5.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = viewModel.deviceUid,
+                        color = XenoraColors.CyanSoft,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = "Salin UID",
+                        tint = XenoraColors.CyanSoft,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
             }
         }
 

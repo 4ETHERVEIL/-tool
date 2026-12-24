@@ -30,10 +30,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.xenora.tool.core.AppIntegrity
-import com.xenora.tool.core.DeviceControl
 import com.xenora.tool.core.DeviceIdentity
 import com.xenora.tool.core.TamperAlertReporter
 import com.xenora.tool.core.TamperDiagnosis
+import com.xenora.tool.core.TamperReportQueue
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.screens.DeviceBlockedScreen
@@ -62,11 +62,14 @@ class MainActivity : ComponentActivity() {
         val trusted = AppIntegrity.isTrusted(appContext)
         val diagnosis = if (trusted) null else AppIntegrity.diagnose(appContext)
         val deviceUid = DeviceIdentity.uid(appContext)
-        if (!trusted && savedInstanceState == null) {
-            diagnosis?.let { reportTamperToAdmin(deviceUid, it) }
-        }
-        if (!trusted && diagnosis != null) {
+        if (!trusted) {
+            val freshReport = if (savedInstanceState == null) diagnosis else null
             lifecycleScope.launch(Dispatchers.IO) {
+                if (freshReport != null) {
+                    TamperReportQueue.enqueue(appContext, deviceUid, freshReport)
+                } else {
+                    TamperReportQueue.flush(appContext)
+                }
                 TamperAlertReporter.retryPending(appContext)
             }
         }
@@ -95,19 +98,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
-            }
-        }
-    }
-
-    /**
-     * Sends the tamper diagnosis (UID, device info, reason, package, signer)
-     * to the admin panel without blocking the tamper screen.
-     */
-    private fun reportTamperToAdmin(uid: String, diagnosis: TamperDiagnosis) {
-        val appContext = applicationContext
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                DeviceControl.reportTamper(uid, diagnosis)
             }
         }
     }
@@ -197,6 +187,7 @@ private fun XenoraRoot(
         viewModel.deviceBlocked -> DeviceBlockedScreen(
             uid = viewModel.deviceUid,
             blockedUntil = viewModel.deviceBlockedUntil,
+            blockedReason = viewModel.deviceBlockedReason,
             onClose = onCloseApp,
         )
         viewModel.deviceMaintenance -> DeviceMaintenanceScreen(

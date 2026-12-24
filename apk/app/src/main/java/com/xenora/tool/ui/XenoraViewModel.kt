@@ -39,6 +39,7 @@ import com.xenora.tool.core.ProcessingPrefs
 import com.xenora.tool.core.StorageSpace
 import com.xenora.tool.core.TaskPhase
 import com.xenora.tool.core.TaskRunState
+import com.xenora.tool.core.TamperReportQueue
 import com.xenora.tool.core.TaskType
 import com.xenora.tool.core.ToolGroup
 import com.xenora.tool.core.UnpackedInfo
@@ -74,10 +75,13 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     // Device control / UID
     val deviceUid: String = DeviceIdentity.uid(application)
     private val initialBlockedUntil = deviceStateStore.blockedUntil()
+    private val initialBlockedReason = deviceStateStore.blockedReason()
     private val initialBanActive = deviceStateStore.isBlocked() && !isBanExpired(initialBlockedUntil)
     var deviceBlocked by mutableStateOf(initialBanActive)
         private set
     var deviceBlockedUntil by mutableStateOf(initialBlockedUntil.takeIf { initialBanActive })
+        private set
+    var deviceBlockedReason by mutableStateOf(if (initialBanActive) initialBlockedReason else "")
         private set
     var deviceMaintenance by mutableStateOf(deviceStateStore.isMaintenance())
         private set
@@ -162,6 +166,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     private var updateJob: Job? = null
     private var updateJobId = 0
     private var heartbeatJob: Job? = null
+    private var tamperFlushJob: Job? = null
     private var pendingManualUpdateCheck = false
     private var installResumeArmed = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -445,6 +450,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     /** Pings the backend; network failures keep the last cached blocked state. */
     fun refreshDeviceStatus(manualCheck: Boolean = false) {
         expireLocalBanIfNeeded()
+        retryPendingTamperReports()
         if (manualCheck) {
             if (updatePhase == UpdatePhase.CHECKING || updatePhase == UpdatePhase.DOWNLOADING) return
             if (updateInfo != null &&
@@ -502,12 +508,21 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun retryPendingTamperReports() {
+        if (tamperFlushJob?.isActive == true) return
+        val appContext = getApplication<Application>()
+        tamperFlushJob = viewModelScope.launch(Dispatchers.IO) {
+            TamperReportQueue.flush(appContext)
+        }
+    }
+
     private fun applyHeartbeat(heartbeat: DeviceHeartbeat): Boolean {
         val wasBlocked = deviceBlocked
         val wasMaintenance = deviceMaintenance
         deviceBlocked = heartbeat.blocked
         deviceBlockedUntil = if (heartbeat.blocked) heartbeat.blockedUntil else null
-        deviceStateStore.setBlocked(heartbeat.blocked, deviceBlockedUntil)
+        deviceBlockedReason = if (heartbeat.blocked) heartbeat.blockedReason else ""
+        deviceStateStore.setBlocked(heartbeat.blocked, deviceBlockedUntil, deviceBlockedReason)
         val maintenance = heartbeat.maintenance
         val resolvedMessage = maintenance.message
             .trim()
@@ -600,7 +615,8 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         if (!isBanExpired(deviceBlockedUntil)) return
         deviceBlocked = false
         deviceBlockedUntil = null
-        deviceStateStore.setBlocked(false, null)
+        deviceBlockedReason = ""
+        deviceStateStore.setBlocked(false, null, "")
     }
 
     private fun isBanExpired(value: String?): Boolean {

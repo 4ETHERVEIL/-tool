@@ -11,12 +11,25 @@ class DeviceStateStore(context: Context) {
     fun blockedUntil(): String? =
         sp.getString(KEY_BLOCKED_UNTIL, null)?.takeIf { it.isNotBlank() }
 
-    fun setBlocked(blocked: Boolean, blockedUntil: String? = null) {
+    fun blockedReason(): String =
+        sp.getString(KEY_BLOCKED_REASON, null)?.trim().orEmpty()
+
+    fun setBlocked(
+        blocked: Boolean,
+        blockedUntil: String? = null,
+        blockedReason: String? = null,
+    ) {
         val editor = sp.edit().putBoolean(KEY_BLOCKED, blocked)
         if (blocked && !blockedUntil.isNullOrBlank()) {
             editor.putString(KEY_BLOCKED_UNTIL, blockedUntil)
         } else {
             editor.remove(KEY_BLOCKED_UNTIL)
+        }
+        val reason = blockedReason?.trim().orEmpty()
+        if (blocked && reason.isNotEmpty()) {
+            editor.putString(KEY_BLOCKED_REASON, reason)
+        } else {
+            editor.remove(KEY_BLOCKED_REASON)
         }
         editor.apply()
     }
@@ -48,6 +61,7 @@ class DeviceStateStore(context: Context) {
 
         private const val KEY_BLOCKED = "blocked"
         private const val KEY_BLOCKED_UNTIL = "blocked_until"
+        private const val KEY_BLOCKED_REASON = "blocked_reason"
         private const val KEY_MAINTENANCE = "maintenance"
         private const val KEY_MAINTENANCE_MESSAGE = "maintenance_message"
         private const val KEY_SEEN_ANNOUNCEMENT = "seen_announcement_id"

@@ -187,9 +187,10 @@ class EngineRunner(private val context: Context) {
         val appContext = context.applicationContext
         Thread {
             runCatching {
-                DeviceControl.reportTamper(
-                    uid = DeviceIdentity.uid(appContext),
-                    diagnosis = TamperDiagnosis(
+                TamperReportQueue.enqueue(
+                    appContext,
+                    DeviceIdentity.uid(appContext),
+                    TamperDiagnosis(
                         reason = "Verifikasi signature APK native gagal",
                         packageName = appContext.packageName,
                         signerSha256 = null,

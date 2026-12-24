@@ -34,10 +34,17 @@ data class DeviceHeartbeat(
     val blocked: Boolean,
     val blockedAt: String?,
     val blockedUntil: String?,
+    val blockedReason: String,
     val announcement: DeviceAnnouncement?,
     val maintenance: DeviceMaintenance,
     val update: DeviceUpdate,
 )
+
+/** Non-2xx response from Supabase; [statusCode] lets queues drop rejected payloads. */
+class DeviceHttpException(
+    val statusCode: Int,
+    message: String,
+) : IOException(message)
 
 /**
  * Talks to the Xenora Supabase backend. Uses the public anon key with the
@@ -70,6 +77,11 @@ object DeviceControl {
         val blocked = status.equals("blocked", ignoreCase = true)
         val blockedAt = nullableText(json, "blocked_at")
         val blockedUntil = nullableText(json, "blocked_until")
+        val blockedReason = if (json.isNull("blocked_reason")) {
+            ""
+        } else {
+            json.optString("blocked_reason").trim()
+        }
         val announcement = json.optJSONObject("announcement")?.let { obj ->
             val id = obj.optString("id").trim()
             val title = obj.optString("title").trim()
@@ -116,16 +128,16 @@ object DeviceControl {
             blocked = blocked,
             blockedAt = blockedAt,
             blockedUntil = blockedUntil,
+            blockedReason = blockedReason,
             announcement = announcement,
             maintenance = maintenance,
             update = update,
         )
     }
 
-    /** Reports a tampered/unofficial APK to the admin panel. */
-    @Throws(IOException::class)
-    fun reportTamper(uid: String, diagnosis: TamperDiagnosis) {
-        val payload = JSONObject().apply {
+    /** Builds the `device_tamper_report` RPC payload captured at report time. */
+    fun tamperReportPayload(uid: String, diagnosis: TamperDiagnosis): JSONObject =
+        JSONObject().apply {
             put("p_device_key", uid)
             put("p_device_model", Build.MODEL.trim())
             put("p_android_version", Build.VERSION.RELEASE.trim())
@@ -134,8 +146,11 @@ object DeviceControl {
             put("p_reported_package", diagnosis.packageName)
             put("p_reported_signer", diagnosis.signerSha256.orEmpty())
         }
+
+    /** Sends a queued tampered/unofficial APK report to the admin panel. */
+    @Throws(IOException::class)
+    fun reportTamper(payload: JSONObject): JSONObject =
         postJson(TAMPER_REPORT_RPC, payload)
-    }
 
     /**
      * Uploads the one-time tamper screen screenshot to the Supabase Edge
@@ -181,7 +196,7 @@ object DeviceControl {
                     ?.use { it.readText() }
                     .orEmpty()
                 val suffix = if (errorText.isBlank()) "" else ": ${errorText.take(160)}"
-                throw IOException("Server kontrol HTTP $code$suffix")
+                throw DeviceHttpException(code, "Server kontrol HTTP $code$suffix")
             }
             val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             return JSONObject(raw)
