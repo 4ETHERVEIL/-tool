@@ -2,6 +2,8 @@ package com.xenora.tool
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -30,6 +32,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.xenora.tool.core.AppIntegrity
 import com.xenora.tool.core.DeviceControl
 import com.xenora.tool.core.DeviceIdentity
+import com.xenora.tool.core.TamperAlertReporter
+import com.xenora.tool.core.TamperDiagnosis
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.screens.DeviceBlockedScreen
@@ -41,6 +45,8 @@ import com.xenora.tool.ui.theme.XenoraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 
 class MainActivity : ComponentActivity() {
 
@@ -52,9 +58,17 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
-        val trusted = AppIntegrity.isTrusted(applicationContext)
+        val appContext = applicationContext
+        val trusted = AppIntegrity.isTrusted(appContext)
+        val diagnosis = if (trusted) null else AppIntegrity.diagnose(appContext)
+        val deviceUid = DeviceIdentity.uid(appContext)
         if (!trusted && savedInstanceState == null) {
-            reportTamperToAdmin()
+            diagnosis?.let { reportTamperToAdmin(deviceUid, it) }
+        }
+        if (!trusted && diagnosis != null) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                TamperAlertReporter.retryPending(appContext)
+            }
         }
         // Only touch the ViewModel when the APK is trusted; accessing it starts
         // the first device heartbeat during the splash video.
@@ -63,7 +77,13 @@ class MainActivity : ComponentActivity() {
             XenoraTheme {
                 val vm = trustedViewModel
                 if (!trusted || vm == null) {
-                    TamperDetectedScreen(onClose = { finish() })
+                    TamperDetectedScreen(
+                        uid = deviceUid,
+                        onClose = { finish() },
+                        onReady = {
+                            diagnosis?.let { captureTamperScreenshot(deviceUid, it) }
+                        },
+                    )
                 } else {
                     var showSplash by rememberSaveable { mutableStateOf(true) }
                     if (showSplash) {
@@ -83,13 +103,49 @@ class MainActivity : ComponentActivity() {
      * Sends the tamper diagnosis (UID, device info, reason, package, signer)
      * to the admin panel without blocking the tamper screen.
      */
-    private fun reportTamperToAdmin() {
+    private fun reportTamperToAdmin(uid: String, diagnosis: TamperDiagnosis) {
         val appContext = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                val diagnosis = AppIntegrity.diagnose(appContext) ?: return@runCatching
-                DeviceControl.reportTamper(DeviceIdentity.uid(appContext), diagnosis)
+                DeviceControl.reportTamper(uid, diagnosis)
             }
+        }
+    }
+
+    /**
+     * Captures the rendered tamper screen once per UID (including the UID
+     * chip) and queues it for the Telegram tamper alert. If a screenshot was
+     * already queued or sent, nothing is captured again.
+     */
+    private fun captureTamperScreenshot(uid: String, diagnosis: TamperDiagnosis) {
+        val appContext = applicationContext
+        if (TamperAlertReporter.hasAlerted(appContext, uid) ||
+            TamperAlertReporter.hasPendingFor(appContext, uid)
+        ) {
+            return
+        }
+        val decorView = window.decorView
+        if (decorView.width <= 0 || decorView.height <= 0) {
+            decorView.post { captureTamperScreenshot(uid, diagnosis) }
+            return
+        }
+        val bitmap = runCatching {
+            Bitmap.createBitmap(decorView.width, decorView.height, Bitmap.Config.ARGB_8888).also { captured ->
+                decorView.draw(Canvas(captured))
+            }
+        }.getOrNull() ?: return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val jpeg = runCatching {
+                ByteArrayOutputStream().use { output ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)) {
+                        throw IOException("Gagal mengompres screenshot")
+                    }
+                    output.toByteArray()
+                }
+            }.getOrNull()
+            bitmap.recycle()
+            if (jpeg == null || jpeg.isEmpty()) return@launch
+            TamperAlertReporter.queue(appContext, uid, diagnosis, jpeg)
         }
     }
 }

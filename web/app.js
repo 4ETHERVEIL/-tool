@@ -717,6 +717,9 @@
         const reportLabel = count ? `${escapeHtml(count)}x laporan` : 'ditambahkan manual';
         const firstReported = report?.first_reported_at;
         const lastReported = report?.last_reported_at || latestEvent?.reported_at;
+        const telegramLabel = device?.telegram_alerted_at
+          ? ` · Telegram terkirim ${escapeHtml(formatDate(device.telegram_alerted_at))}`
+          : '';
         const detailBlock = reference
           ? `
             <div class="tamper-reason"><strong>Alasan:</strong> ${escapeHtml(reference.reason || 'APK tidak resmi')}</div>
@@ -726,14 +729,14 @@
             </div>
             <div class="tamper-time">
               Laporan terakhir ${escapeHtml(formatDate(lastReported))}
-              ${firstReported && firstReported !== lastReported ? ` · pertama ${escapeHtml(formatDate(firstReported))}` : ''}
+              ${firstReported && firstReported !== lastReported ? ` · pertama ${escapeHtml(formatDate(firstReported))}` : ''}${telegramLabel}
             </div>
           `
           : `
             <div class="tamper-reason"><strong>Status:</strong> UID crack ditandai manual oleh admin atau berasal dari laporan tamper yang detailnya sudah dihapus. UID crack tetap tersimpan di daftar ini.</div>
             <div class="tamper-time">
               Ditandai crack ${escapeHtml(formatDate(device?.tamper_marked_at || device?.first_seen))}
-              ${device?.last_seen ? ` · terakhir terlihat ${escapeHtml(formatDate(device.last_seen))}` : ''}
+              ${device?.last_seen ? ` · terakhir terlihat ${escapeHtml(formatDate(device.last_seen))}` : ''}${telegramLabel}
             </div>
           `;
         const noteHtml = device?.note
@@ -1318,7 +1321,7 @@
         db.from('tamper_reports').delete().eq('device_key', deviceKey),
         db.from('tamper_events').delete().eq('device_key', deviceKey),
         db.from('devices')
-          .update({ is_tampered: false, tamper_marked_at: null })
+          .update({ is_tampered: false, tamper_marked_at: null, telegram_alerted_at: null })
           .eq('device_key', deviceKey)
           .eq('is_tampered', true),
       ]);

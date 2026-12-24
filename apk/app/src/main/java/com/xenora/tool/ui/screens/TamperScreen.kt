@@ -18,9 +18,12 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,7 +38,16 @@ import com.xenora.tool.ui.theme.XenoraColors
  * the official Xenora Tool release. Nothing else in the app is started.
  */
 @Composable
-fun TamperDetectedScreen(onClose: () -> Unit) {
+fun TamperDetectedScreen(
+    uid: String,
+    onClose: () -> Unit,
+    onReady: () -> Unit = {},
+) {
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        withFrameNanos { }
+        onReady()
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -86,6 +98,22 @@ fun TamperDetectedScreen(onClose: () -> Unit) {
                 fontSize = 13,
                 lineHeight = 19,
                 modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(16.dp))
+            val uidShape = RoundedCornerShape(12.dp)
+            Text(
+                text = "UID  $uid",
+                color = XenoraColors.CyanSoft,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(uidShape)
+                    .background(XenoraColors.SurfaceRaised)
+                    .border(1.dp, XenoraColors.BorderSoft, uidShape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(22.dp))
             PrimaryButton(

@@ -1,6 +1,7 @@
 package com.xenora.tool.core
 
 import android.os.Build
+import android.util.Base64
 import com.xenora.tool.BuildConfig
 import org.json.JSONObject
 import java.io.IOException
@@ -50,8 +51,10 @@ object DeviceControl {
             "-8W0RRdeh3--feVMZO6yFXlhnd-jT7K36C3UaM0Hczw"
     private const val HEARTBEAT_RPC = "$SUPABASE_URL/rest/v1/rpc/device_heartbeat"
     private const val TAMPER_REPORT_RPC = "$SUPABASE_URL/rest/v1/rpc/device_tamper_report"
+    private const val TAMPER_ALERT_FUNCTION = "$SUPABASE_URL/functions/v1/xenora-tamper-alert"
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 8_000
+    private const val TAMPER_ALERT_READ_TIMEOUT_MS = 25_000
     private const val USER_AGENT = "XenoraTool"
 
     @Throws(IOException::class)
@@ -134,12 +137,31 @@ object DeviceControl {
         postJson(TAMPER_REPORT_RPC, payload)
     }
 
+    /**
+     * Uploads the one-time tamper screen screenshot to the Supabase Edge
+     * Function, which forwards it to the Telegram bot.
+     */
     @Throws(IOException::class)
-    private fun postJson(url: String, payload: JSONObject): JSONObject {
+    fun uploadTamperAlert(payload: JSONObject, screenshotJpeg: ByteArray): JSONObject {
+        val body = JSONObject(payload.toString())
+        body.put("image_base64", Base64.encodeToString(screenshotJpeg, Base64.NO_WRAP))
+        return postJson(
+            TAMPER_ALERT_FUNCTION,
+            body,
+            readTimeoutMs = TAMPER_ALERT_READ_TIMEOUT_MS,
+        )
+    }
+
+    @Throws(IOException::class)
+    private fun postJson(
+        url: String,
+        payload: JSONObject,
+        readTimeoutMs: Int = READ_TIMEOUT_MS,
+    ): JSONObject {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
+            readTimeout = readTimeoutMs
             doOutput = true
             useCaches = false
             setRequestProperty("apikey", SUPABASE_ANON_KEY)

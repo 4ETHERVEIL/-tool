@@ -37,8 +37,8 @@ android {
         applicationId = "com.xenora.tool"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.2.3"
+        versionCode = 12
+        versionName = "1.2.4"
 
         ndk {
             // The native engine is built for these ABIs by scripts/build-engine.sh.

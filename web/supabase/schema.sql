@@ -22,7 +22,8 @@ create table if not exists public.devices (
   blocked_until timestamptz,
   blocked_reason text not null default '',
   is_tampered boolean not null default false,
-  tamper_marked_at timestamptz
+  tamper_marked_at timestamptz,
+  telegram_alerted_at timestamptz
 );
 
 -- Migrasi aman untuk database yang sudah berjalan.
@@ -30,6 +31,7 @@ alter table public.devices add column if not exists blocked_until timestamptz;
 alter table public.devices add column if not exists blocked_reason text not null default '';
 alter table public.devices add column if not exists is_tampered boolean not null default false;
 alter table public.devices add column if not exists tamper_marked_at timestamptz;
+alter table public.devices add column if not exists telegram_alerted_at timestamptz;
 
 create index if not exists devices_last_seen_idx on public.devices (last_seen desc);
 create index if not exists devices_status_idx on public.devices (status);
@@ -222,6 +224,10 @@ grant select, insert, update, delete on table public.tamper_reports to authentic
 grant select, insert, update, delete on table public.tamper_events to authenticated;
 grant select, insert, update, delete on table public.ban_settings to authenticated;
 grant select, insert, update, delete on table public.admin_audit_log to authenticated;
+-- Server-side Edge Functions (xenora-tamper-alert) use service_role to claim
+-- and release the one-time Telegram alert marker on devices. Never expose this
+-- key to the web panel or APK.
+grant select, insert, update on table public.devices to service_role;
 
 drop policy if exists "admins manage devices" on public.devices;
 create policy "admins manage devices"
@@ -517,7 +523,11 @@ begin
         app_version = excluded.app_version,
         last_seen = now(),
         is_tampered = true,
-        tamper_marked_at = coalesce(public.devices.tamper_marked_at, now());
+        tamper_marked_at = coalesce(public.devices.tamper_marked_at, now()),
+        telegram_alerted_at = case
+          when public.devices.is_tampered then public.devices.telegram_alerted_at
+          else null
+        end;
 
   insert into public.tamper_reports (
     device_key,
