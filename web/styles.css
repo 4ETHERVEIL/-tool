@@ -974,10 +974,15 @@ textarea::placeholder {
   margin-top: 12px;
 }
 
-.tamper-actions {
+.tamper-actions,
+.tamper-foot-actions {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
+}
+
+.tamper-foot-actions {
+  justify-content: flex-end;
 }
 
 .ban-choice-grid {

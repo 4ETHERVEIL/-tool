@@ -20,15 +20,21 @@ create table if not exists public.devices (
   last_seen timestamptz not null default now(),
   blocked_at timestamptz,
   blocked_until timestamptz,
-  blocked_reason text not null default ''
+  blocked_reason text not null default '',
+  is_tampered boolean not null default false,
+  tamper_marked_at timestamptz
 );
 
 -- Migrasi aman untuk database yang sudah berjalan.
 alter table public.devices add column if not exists blocked_until timestamptz;
 alter table public.devices add column if not exists blocked_reason text not null default '';
+alter table public.devices add column if not exists is_tampered boolean not null default false;
+alter table public.devices add column if not exists tamper_marked_at timestamptz;
 
 create index if not exists devices_last_seen_idx on public.devices (last_seen desc);
 create index if not exists devices_status_idx on public.devices (status);
+create index if not exists devices_tampered_last_seen_idx
+  on public.devices (is_tampered, last_seen desc);
 
 create table if not exists public.announcements (
   id uuid primary key default gen_random_uuid(),
@@ -91,6 +97,16 @@ create table if not exists public.tamper_reports (
 
 create index if not exists tamper_reports_last_reported_idx
   on public.tamper_reports (last_reported_at desc);
+
+-- Migrasi data lama: UID yang punya laporan tamper ditandai crack agar
+-- terpisah dari daftar perangkat resmi di panel.
+update public.devices d
+   set is_tampered = true,
+       tamper_marked_at = coalesce(d.tamper_marked_at, now())
+ where d.is_tampered = false
+   and exists (
+     select 1 from public.tamper_reports tr where tr.device_key = d.device_key
+   );
 
 -- Tiga preset durasi ban sementara (dalam menit). Ban permanen tidak
 -- memakai batas waktu (devices.blocked_until = null).
@@ -325,8 +341,9 @@ grant execute on function public.device_heartbeat(text, text, text, text) to ano
 --   "p_reported_package": "...",
 --   "p_reported_signer": "..."
 -- }
--- Menyimpan/memperbarui laporan per UID dan memastikan baris perangkat ada
--- agar admin panel bisa langsung mem-ban UID tersebut.
+-- Menyimpan/memperbarui laporan per UID dan menandai baris perangkat sebagai
+-- UID crack (is_tampered = true) agar terpisah dari perangkat resmi di panel.
+-- Penanda crack tetap tersimpan walaupun detail laporan tamper dihapus admin.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.device_tamper_report(
@@ -357,20 +374,26 @@ begin
     device_model,
     android_version,
     app_version,
-    last_seen
+    last_seen,
+    is_tampered,
+    tamper_marked_at
   )
   values (
     v_key,
     left(coalesce(p_device_model, ''), 120),
     left(coalesce(p_android_version, ''), 60),
     left(coalesce(p_app_version, ''), 40),
+    now(),
+    true,
     now()
   )
   on conflict (device_key) do update
     set device_model = excluded.device_model,
         android_version = excluded.android_version,
         app_version = excluded.app_version,
-        last_seen = now();
+        last_seen = now(),
+        is_tampered = true,
+        tamper_marked_at = coalesce(public.devices.tamper_marked_at, now());
 
   insert into public.tamper_reports (
     device_key,

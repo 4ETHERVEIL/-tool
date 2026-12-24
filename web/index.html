@@ -72,9 +72,9 @@
     <section id="appView" hidden>
       <div class="stats-grid">
         <div class="stat-card">
-          <span class="stat-label">TOTAL PERANGKAT</span>
+          <span class="stat-label">PERANGKAT RESMI</span>
           <strong id="statTotal">0</strong>
-          <span class="stat-note">Terdaftar</span>
+          <span class="stat-note">Tidak termasuk UID crack</span>
         </div>
         <div class="stat-card">
           <span class="stat-label">ONLINE</span>
@@ -125,7 +125,7 @@
           </div>
           <button class="btn ghost" id="refreshBtn" type="button">Refresh</button>
         </div>
-        <div id="devicesEmpty" class="empty" hidden>Belum ada perangkat terhubung.</div>
+        <div id="devicesEmpty" class="empty" hidden>Belum ada perangkat resmi terhubung.</div>
         <div id="deviceList" class="device-list"></div>
       </section>
 
@@ -188,14 +188,14 @@
           <section class="card">
             <div class="update-list-head">
               <div>
-                <div class="kicker">LAPORAN TAMPER</div>
-                <h2>APK Terdeteksi Dimodifikasi</h2>
-                <p class="muted">Daftar UID yang mengirim laporan karena APK diubah, di-resign, atau package-nya berbeda. Ban langsung dari daftar ini untuk memblokir UID tersebut.</p>
+                <div class="kicker">UID CRACK</div>
+                <h2>UID Crack (APK Tidak Resmi)</h2>
+                <p class="muted">Daftar UID crack dipisahkan dari perangkat resmi. UID muncul dari APK yang diubah, di-resign, atau package-nya berbeda, dan tetap tersimpan di sini walaupun detail laporan dihapus.</p>
               </div>
               <button class="btn ghost small" id="tamperRefreshBtn" type="button">Refresh</button>
             </div>
             <div id="tamperError" class="error box-error" hidden></div>
-            <div id="tamperEmpty" class="empty" hidden>Belum ada laporan tamper.</div>
+            <div id="tamperEmpty" class="empty" hidden>Belum ada UID crack.</div>
             <div id="tamperList" class="tamper-list"></div>
           </section>
         </div>

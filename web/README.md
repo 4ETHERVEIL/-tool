@@ -4,13 +4,13 @@ Admin panel web tahap awal untuk mengontrol perangkat Xenora Tool yang terhubung
 
 Fitur:
 - Login admin memakai Supabase Auth (email + password).
-- Dashboard statistik: total perangkat, online, diblokir, pengumuman aktif.
-- Daftar perangkat: model HP, versi Android, versi app, UID (`xnr-XXXXX`), terakhir aktif.
+- Dashboard statistik: total perangkat resmi, online, diblokir, pengumuman aktif (UID crack tidak dihitung).
+- Daftar perangkat resmi: model HP, versi Android, versi app, UID (`xnr-XXXXX`), terakhir aktif. UID crack dipisahkan ke tab **Tamper**.
 - Ban perangkat sementara (dengan masa berlaku) atau permanen, plus buka blokir. Ban sementara otomatis terbuka kembali saat waktunya habis.
 - Tiga preset durasi ban sementara yang bisa diatur di tab **Tamper** (default 1 jam, 1 hari, 7 hari).
-- Catatan admin per perangkat.
+- Catatan admin per perangkat resmi.
 - Kirim / nonaktifkan / hapus pengumuman yang akan tampil di aplikasi.
-- Tab **Tamper**: daftar laporan APK yang dimodifikasi/di-resign/di-rename (UID, model, versi, alasan, package, signer, jumlah laporan), tombol ban cepat sesuai preset atau ban permanen, buka blokir, dan hapus laporan. Tab menampilkan badge jumlah laporan.
+- Tab **Tamper**: daftar permanen **UID Crack** dari APK yang dimodifikasi/di-resign/di-rename (model, versi, alasan, package, signer, jumlah laporan jika masih ada), tombol ban cepat sesuai preset atau ban permanen, buka blokir, hapus detail laporan (UID crack tetap terdaftar), jadikan resmi, dan hapus UID crack. Tab menampilkan badge jumlah UID crack.
 - Tab **Maintenance**: mode maintenance global dengan toggle aktif/nonaktif + pesan maintenance yang tampil di semua perangkat (perangkat yang diblokir tetap melihat layar blokir). Tab menampilkan badge **Aktif** saat maintenance menyala.
 - Tab **Update**: daftar rilis APK (draft & sudah terbit) dari Edge Function, tombol **Rilis Update** untuk mempublikasikan rilis dan mengaktifkan dialog update di APK 1.2.2+, serta tombol **Matikan Update** untuk menonaktifkan target update. Tab menampilkan badge **Aktif** saat target update menyala.
 
@@ -127,9 +127,11 @@ Content-Type: application/json
 }
 ```
 
-- Laporan disimpan di tabel `tamper_reports` (satu baris per UID, `report_count` bertambah untuk laporan berikutnya) dan memastikan UID tersebut ada di tabel `devices` agar bisa langsung diban dari tab **Tamper**.
+- Laporan disimpan di tabel `tamper_reports` (satu baris per UID, `report_count` bertambah untuk laporan berikutnya). RPC juga membuat/memperbarui baris di `devices` dengan `is_tampered = true` dan `tamper_marked_at`, sehingga UID crack langsung terpisah dari perangkat resmi di panel.
+- **Pemisahan UID resmi dan crack:** tab **Perangkat** serta statistik hanya menampilkan `devices` dengan `is_tampered = false` (heartbeat resmi). Tab **Tamper** menampilkan semua `is_tampered = true` dan semua UID di `tamper_reports`; walaupun detail laporan dihapus, UID crack tetap tersimpan. Aksi yang tersedia: ban cepat/permanen, buka blokir, **Hapus laporan** (hanya menghapus detail `tamper_reports`), **Jadikan resmi** (menghapus tanda crack + laporan), dan **Hapus UID crack** (menghapus baris crack + laporan).
+- Migrasi otomatis di `schema.sql` menandai `devices` lama yang sudah punya laporan tamper sebagai crack.
 - Admin bisa memilih tiga durasi ban sementara yang tersimpan di tabel `ban_settings` (dalam menit), atau **Ban Permanen**. Masa ban sementara disimpan di `devices.blocked_until`; setelah lewat, heartbeat otomatis membuka perangkat.
-- Batasan: pelaku crack yang mem-patch total pengecekan tamper bisa memblokir atau memalsukan laporan. Ban bekerja berdasarkan UID yang dikirim; pada Android 8+, APK yang di-resign dengan kunci lain biasanya menghasilkan UID berbeda dari APK resmi.
+- Batasan: pelaku crack yang mem-patch total pengecekan tamper bisa memblokir atau memalsukan laporan. Ban bekerja berdasarkan UID yang dikirim; pada Android 8+, APK yang di-resign dengan kunci lain biasanya menghasilkan UID berbeda dari APK resmi sehingga UID crack terpisah dari UID resmi.
 
 ## 4. Edge Function rilis (tab Update)
 
