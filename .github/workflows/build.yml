@@ -3,7 +3,13 @@ name: Build Xenora Tool APK
 on:
   push:
     branches: [main, master]
+    # Only rebuild/release the APK when Android/engine files change, so web
+    # admin panel updates don't overwrite the current release asset.
+    paths:
+      - 'apk/**'
   pull_request:
+    paths:
+      - 'apk/**'
   workflow_dispatch:
 
 permissions:

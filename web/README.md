@@ -33,6 +33,17 @@ Buka `http://localhost:8080`, masukkan **Project URL** + **anon public key**, la
 
 Untuk hosting, folder `web/` bisa langsung di-deploy sebagai situs statis (GitHub Pages, Netlify, Cloudflare Pages, Vercel, atau hosting statis lain). Tidak butuh build step.
 
+### GitHub Pages (otomatis)
+
+Panel ini sudah terpasang untuk deploy otomatis ke GitHub Pages lewat workflow [`.github/workflows/pages.yml`](../.github/workflows/pages.yml):
+
+- URL: `https://4etherveil.github.io/-tool/`
+- Setiap push ke `main` yang mengubah `web/**` otomatis men-deploy ulang.
+- Bisa juga dijalankan manual dari tab **Actions → Deploy Xenora Admin Panel → Run workflow**.
+- Sumber Pages di repo harus diset ke **GitHub Actions** (Settings → Pages → Build and deployment → Source: **GitHub Actions**).
+
+Catatan: jika repo dijadikan **private**, GitHub Pages pada repo private memerlukan paket GitHub yang mendukung Pages untuk repo private (misalnya GitHub Pro/Team).
+
 ## 3. Menghubungkan ke APK Xenora Tool
 
 Tahap berikutnya: APK akan memanggil RPC `device_heartbeat` setiap aplikasi dibuka dan secara berkala.

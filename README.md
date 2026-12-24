@@ -73,6 +73,7 @@ apk/engine/               Workspace Rust (native engine)
   third_party/lua-5.3.6/  Source Lua 5.3.6 (MIT) + lua_shim.c
 apk/scripts/build-engine.sh  Cross-compile engine → jniLibs/<abi>/libxenora_engine.so
 .github/workflows/build.yml  CI: test engine → build .so → assembleRelease (signed) → verify → upload APK
+.github/workflows/pages.yml  CI: deploy folder web/ ke GitHub Pages
 web/                      Admin panel web (HTML/CSS/JS + Supabase)
   index.html, styles.css, app.js
   supabase/schema.sql     Tabel, RLS, dan RPC device_heartbeat
@@ -91,7 +92,7 @@ web/                      Admin panel web (HTML/CSS/JS + Supabase)
 
 ### Admin panel web (tahap awal)
 
-Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, dan pengumuman. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Integrasi heartbeat di APK akan ditambahkan setelah Project URL dan anon key Supabase tersedia.
+Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, dan pengumuman. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. Integrasi heartbeat di APK akan ditambahkan setelah Project URL dan anon key Supabase tersedia.
 
 ### Aturan pencocokan Repack
 
