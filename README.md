@@ -77,6 +77,7 @@ apk/scripts/build-engine.sh  Cross-compile engine → jniLibs/<abi>/libxenora_en
 .github/workflows/build.yml  CI: test engine → build .so → assembleRelease (signed) → verify → upload APK → draft release
 .github/workflows/pages.yml  CI: deploy folder web/ ke GitHub Pages
 supabase/functions/xenora-release/index.ts  Edge Function: daftar draft + publikasi rilis + target update
+supabase/functions/xenora-tamper-alert/index.ts  Edge Function: screenshot tamper sekali per UID → bot Telegram
 web/                      Admin panel web (HTML/CSS/JS + Supabase)
   index.html, styles.css, app.js
   supabase/schema.sql     Tabel, RLS, dan RPC device_heartbeat/device_tamper_report
