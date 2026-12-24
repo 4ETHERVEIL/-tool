@@ -113,8 +113,6 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var updateError by mutableStateOf<String?>(null)
         private set
-    var updateDialogDismissed by mutableStateOf(false)
-        private set
 
     // Workspace snapshot
     var counts by mutableStateOf(InputCounts())
@@ -445,7 +443,6 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
             if (updateInfo != null &&
                 (updatePhase == UpdatePhase.AVAILABLE || updatePhase == UpdatePhase.READY)
             ) {
-                updateDialogDismissed = false
                 return
             }
         }
@@ -551,7 +548,6 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
             if (updatePhase != UpdatePhase.READY) {
                 updateInfo = null
                 updatePhase = UpdatePhase.IDLE
-                updateDialogDismissed = false
                 updateProgress = 0f
                 updateDownloadedBytes = 0L
                 updateTotalBytes = 0L
@@ -579,7 +575,6 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
                 sizeBytes = target.sizeBytes,
                 sha256 = target.sha256,
             )
-            updateDialogDismissed = false
             updateProgress = 0f
             updateDownloadedBytes = 0L
             updateTotalBytes = target.sizeBytes
@@ -606,15 +601,9 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         if (manual && updateInfo != null &&
             (updatePhase == UpdatePhase.AVAILABLE || updatePhase == UpdatePhase.READY)
         ) {
-            updateDialogDismissed = false
             return
         }
         refreshDeviceStatus(manualCheck = manual)
-    }
-
-    fun dismissUpdateDialog() {
-        if (updatePhase == UpdatePhase.DOWNLOADING) return
-        updateDialogDismissed = true
     }
 
     fun startUpdateDownload() {
@@ -623,7 +612,6 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         val jobId = ++updateJobId
         updatePhase = UpdatePhase.DOWNLOADING
         updateError = null
-        updateDialogDismissed = false
         updateProgress = 0f
         updateDownloadedBytes = 0L
         updateTotalBytes = info.sizeBytes

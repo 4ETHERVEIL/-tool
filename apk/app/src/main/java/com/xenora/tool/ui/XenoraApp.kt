@@ -166,7 +166,6 @@ fun XenoraApp(
     val updateInfo = viewModel.updateInfo
     val updateDialogVisible = !viewModel.showWelcome && !showAbout && !viewModel.showOptionsSheet &&
         updateInfo != null &&
-        !viewModel.updateDialogDismissed &&
         viewModel.updatePhase != UpdatePhase.IDLE &&
         viewModel.updatePhase != UpdatePhase.CHECKING
     if (updateDialogVisible) {

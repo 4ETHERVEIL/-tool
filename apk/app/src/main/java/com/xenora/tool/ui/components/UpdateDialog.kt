@@ -46,7 +46,6 @@ import kotlin.math.roundToInt
 fun UpdateDialog(viewModel: XenoraViewModel) {
     val info = viewModel.updateInfo ?: return
     val phase = viewModel.updatePhase
-    val dismissible = phase == UpdatePhase.READY
 
     val kicker = when (phase) {
         UpdatePhase.DOWNLOADING -> "Mengunduh update"
@@ -64,7 +63,7 @@ fun UpdateDialog(viewModel: XenoraViewModel) {
     XenoraDialog(
         kicker = kicker,
         title = title,
-        onDismiss = { if (dismissible) viewModel.dismissUpdateDialog() },
+        onDismiss = {},
         footer = {
             when (phase) {
                 UpdatePhase.AVAILABLE -> PrimaryButton(
@@ -80,21 +79,13 @@ fun UpdateDialog(viewModel: XenoraViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     compact = true,
                 )
-                UpdatePhase.READY -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(
-                        text = "Install sekarang",
-                        onClick = viewModel::installDownloadedUpdate,
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Rounded.CheckCircle,
-                        compact = true,
-                    )
-                    SecondaryButton(
-                        text = "Tutup",
-                        onClick = viewModel::dismissUpdateDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        compact = true,
-                    )
-                }
+                UpdatePhase.READY -> PrimaryButton(
+                    text = "Install sekarang",
+                    onClick = viewModel::installDownloadedUpdate,
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.CheckCircle,
+                    compact = true,
+                )
                 UpdatePhase.FAILED -> PrimaryButton(
                     text = "Coba unduh lagi",
                     onClick = viewModel::startUpdateDownload,
