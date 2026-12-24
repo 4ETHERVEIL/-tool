@@ -93,34 +93,13 @@
         </div>
       </div>
 
-      <section class="card maintenance-card" id="maintenanceCard">
-        <div class="maintenance-head">
-          <div>
-            <div class="kicker">KONTROL GLOBAL</div>
-            <h2>Mode Maintenance</h2>
-            <p class="muted">Saat aktif, semua perangkat yang tidak diblokir akan menampilkan layar maintenance dan tidak bisa memakai aplikasi sampai mode ini dimatikan.</p>
-          </div>
-          <span class="badge offline" id="maintenanceBadge">Nonaktif</span>
-        </div>
-        <form id="maintenanceForm" class="form">
-          <label>
-            Pesan maintenance
-            <textarea id="maintenanceMessage" rows="3" maxlength="500" placeholder="Xenora Tool sedang dalam maintenance. Silakan coba lagi beberapa saat lagi." required></textarea>
-          </label>
-          <div class="maintenance-actions">
-            <label class="switch-toggle">
-              <input id="maintenanceToggle" type="checkbox">
-              <span class="switch-track" aria-hidden="true"></span>
-              <span id="maintenanceToggleText">Nonaktif</span>
-            </label>
-            <button class="btn primary" id="maintenanceSaveBtn" type="submit">Simpan Mode Maintenance</button>
-          </div>
-        </form>
-      </section>
-
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="devices" type="button">Perangkat</button>
         <button class="tab" data-tab="announcements" type="button">Pengumuman</button>
+        <button class="tab" data-tab="maintenance" type="button">
+          Maintenance
+          <span class="tab-badge" id="maintenanceTabBadge" hidden>Aktif</span>
+        </button>
       </div>
 
       <div id="dataError" class="error box-error" hidden></div>
@@ -167,6 +146,35 @@
             <h2>Daftar Pengumuman</h2>
             <div id="announcementList" class="announcement-list"></div>
           </div>
+        </div>
+      </section>
+
+      <section id="maintenanceSection" hidden>
+        <div class="maintenance-wrap">
+          <section class="card maintenance-card" id="maintenanceCard">
+            <div class="maintenance-head">
+              <div>
+                <div class="kicker">KONTROL GLOBAL</div>
+                <h2>Mode Maintenance</h2>
+                <p class="muted">Saat aktif, semua perangkat yang tidak diblokir akan menampilkan layar maintenance dan tidak bisa memakai aplikasi sampai mode ini dimatikan.</p>
+              </div>
+              <span class="badge offline" id="maintenanceBadge">Nonaktif</span>
+            </div>
+            <form id="maintenanceForm" class="form">
+              <label>
+                Pesan maintenance
+                <textarea id="maintenanceMessage" rows="4" maxlength="500" placeholder="Xenora Tool sedang dalam maintenance. Silakan coba lagi beberapa saat lagi." required></textarea>
+              </label>
+              <div class="maintenance-actions">
+                <label class="switch-toggle">
+                  <input id="maintenanceToggle" type="checkbox">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span id="maintenanceToggleText">Nonaktif</span>
+                </label>
+                <button class="btn primary" id="maintenanceSaveBtn" type="submit">Simpan Mode Maintenance</button>
+              </div>
+            </form>
+          </section>
         </div>
       </section>
     </section>

@@ -328,6 +328,8 @@
     }
     const card = $('maintenanceCard');
     if (card) card.classList.toggle('active', active);
+    const tabBadge = $('maintenanceTabBadge');
+    if (tabBadge) tabBadge.hidden = !active;
     if (!maintenanceDirty) {
       const toggle = $('maintenanceToggle');
       const message = $('maintenanceMessage');
@@ -653,16 +655,19 @@
   }
 
   function switchTab(tab) {
-    activeTab = tab === 'announcements' ? 'announcements' : 'devices';
+    activeTab = ['devices', 'announcements', 'maintenance'].includes(tab) ? tab : 'devices';
     document.querySelectorAll('.tab').forEach((button) => {
       button.classList.toggle('active', button.getAttribute('data-tab') === activeTab);
     });
+    hide($('devicesSection'));
+    hide($('announcementsSection'));
+    hide($('maintenanceSection'));
     if (activeTab === 'announcements') {
-      hide($('devicesSection'));
       show($('announcementsSection'));
+    } else if (activeTab === 'maintenance') {
+      show($('maintenanceSection'));
     } else {
       show($('devicesSection'));
-      hide($('announcementsSection'));
     }
   }
 

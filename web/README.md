@@ -9,7 +9,7 @@ Fitur:
 - Blokir / buka blokir perangkat.
 - Catatan admin per perangkat.
 - Kirim / nonaktifkan / hapus pengumuman yang akan tampil di aplikasi.
-- Mode maintenance global: toggle aktif/nonaktif + pesan maintenance yang tampil di semua perangkat (perangkat yang diblokir tetap melihat layar blokir).
+- Tab **Maintenance**: mode maintenance global dengan toggle aktif/nonaktif + pesan maintenance yang tampil di semua perangkat (perangkat yang diblokir tetap melihat layar blokir). Tab menampilkan badge **Aktif** saat maintenance menyala.
 
 ## 1. Siapkan Supabase
 
