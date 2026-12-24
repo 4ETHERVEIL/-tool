@@ -7,8 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -16,7 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/** A newer release published on GitHub whose APK asset can be downloaded in-app. */
+/** An admin-activated update target whose APK asset can be downloaded in-app. */
 data class UpdateInfo(
     val version: String,
     val tagName: String,
@@ -42,13 +40,10 @@ sealed interface InstallResult {
 }
 
 /**
- * Checks the latest GitHub release and downloads its signed APK inside the app.
- * Nothing here opens a browser; installation is handed to the Android package
- * installer through the app's FileProvider.
+ * Downloads the admin-activated signed APK inside the app and hands it to the
+ * Android package installer through the app's FileProvider.
  */
 object UpdateManager {
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/4ETHERVEIL/-tool/releases/latest"
     private const val USER_AGENT = "XenoraTool"
 
     /** True when [remote] (e.g. "v1.2.0") is a newer semantic version than [current]. */
@@ -69,69 +64,6 @@ object UpdateManager {
         val cleaned = raw.trim().trimStart('v', 'V').substringBefore('-').substringBefore('+')
         return cleaned.split('.').map { part ->
             part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
-        }
-    }
-
-    /**
-     * Returns the latest release when it is newer than [currentVersion] and has
-     * an APK asset; otherwise null. Throws IOException on network/HTTP errors.
-     */
-    @Throws(IOException::class)
-    fun fetchLatest(currentVersion: String): UpdateInfo? {
-        val connection = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", USER_AGENT)
-        }
-        try {
-            val code = connection.responseCode
-            if (code == 404) return null
-            if (code !in 200..299) throw IOException("Server update HTTP $code")
-            val payload = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = JSONObject(payload)
-            val tagName = json.optString("tag_name").trim()
-            if (tagName.isEmpty() || !isNewerVersion(tagName, currentVersion)) return null
-
-            val assets = json.optJSONArray("assets") ?: JSONArray()
-            var downloadUrl: String? = null
-            var sizeBytes = 0L
-            var sha256: String? = null
-            var preferred = false
-            for (index in 0 until assets.length()) {
-                val asset = assets.optJSONObject(index) ?: continue
-                val name = asset.optString("name")
-                if (!name.endsWith(".apk", ignoreCase = true)) continue
-                val url = asset.optString("browser_download_url")
-                if (url.isBlank()) continue
-                val isPreferred = name.startsWith("xenora-tool-", ignoreCase = true)
-                if (downloadUrl == null || (isPreferred && !preferred)) {
-                    downloadUrl = url
-                    sizeBytes = asset.optLong("size")
-                    val digest = asset.optString("digest").trim()
-                    sha256 = if (digest.startsWith("sha256:", ignoreCase = true)) {
-                        digest.substringAfter(':').takeIf { it.length == 64 }
-                    } else {
-                        null
-                    }
-                    preferred = isPreferred
-                }
-            }
-            if (downloadUrl == null) return null
-
-            val version = tagName.trimStart('v', 'V').ifEmpty { tagName }
-            return UpdateInfo(
-                version = version,
-                tagName = tagName,
-                notes = json.optString("body").trim(),
-                downloadUrl = downloadUrl,
-                sizeBytes = sizeBytes,
-                sha256 = sha256,
-            )
-        } finally {
-            connection.disconnect()
         }
     }
 

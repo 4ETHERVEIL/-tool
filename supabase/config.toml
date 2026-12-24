@@ -1,0 +1,4 @@
+project_id = "xenora-tool"
+
+[functions.xenora-release]
+verify_jwt = true

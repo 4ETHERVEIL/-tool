@@ -51,6 +51,22 @@ values (
 )
 on conflict (id) do nothing;
 
+create table if not exists public.app_update (
+  id integer primary key check (id = 1),
+  active boolean not null default false,
+  version text not null default '',
+  tag text not null default '',
+  apk_url text not null default '',
+  size_bytes bigint not null default 0,
+  sha256 text,
+  notes text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+insert into public.app_update (id)
+values (1)
+on conflict (id) do nothing;
+
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- Admin panel memakai akun Supabase Auth (authenticated). Pastikan signup
@@ -62,14 +78,17 @@ on conflict (id) do nothing;
 alter table public.devices enable row level security;
 alter table public.announcements enable row level security;
 alter table public.app_status enable row level security;
+alter table public.app_update enable row level security;
 
 revoke all on table public.devices from anon;
 revoke all on table public.announcements from anon;
 revoke all on table public.app_status from anon;
+revoke all on table public.app_update from anon;
 
 grant select, insert, update, delete on table public.devices to authenticated;
 grant select, insert, update, delete on table public.announcements to authenticated;
 grant select, insert, update, delete on table public.app_status to authenticated;
+grant select, insert, update, delete on table public.app_update to authenticated;
 
 drop policy if exists "admins manage devices" on public.devices;
 create policy "admins manage devices"
@@ -95,6 +114,14 @@ create policy "admins manage app status"
   using (true)
   with check (true);
 
+drop policy if exists "admins manage app update" on public.app_update;
+create policy "admins manage app update"
+  on public.app_update
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
 -- ---------------------------------------------------------------------------
 -- RPC untuk Xenora Tool (dipanggil dengan anon public key)
 -- POST {SUPABASE_URL}/rest/v1/rpc/device_heartbeat
@@ -104,7 +131,7 @@ create policy "admins manage app status"
 --   "p_android_version": "...",
 --   "p_app_version": "..."
 -- }
--- Response: status, blocked_at, announcement (atau null), maintenance, server_time
+-- Response: status, blocked_at, announcement (atau null), maintenance, update, server_time
 -- ---------------------------------------------------------------------------
 
 create or replace function public.device_heartbeat(
@@ -122,6 +149,7 @@ declare
   v_device public.devices%rowtype;
   v_announcement jsonb;
   v_status public.app_status%rowtype;
+  v_update public.app_update%rowtype;
 begin
   if p_device_key is null or length(trim(p_device_key)) < 8 then
     raise exception 'device_key tidak valid';
@@ -164,6 +192,10 @@ begin
     from public.app_status
     where id = 1;
 
+  select * into v_update
+    from public.app_update
+    where id = 1;
+
   return jsonb_build_object(
     'status', v_device.status,
     'blocked_at', v_device.blocked_at,
@@ -171,6 +203,17 @@ begin
     'maintenance', jsonb_build_object(
       'active', coalesce(v_status.maintenance, false),
       'message', coalesce(v_status.message, '')
+    ),
+    'update', jsonb_build_object(
+      'active', coalesce(v_update.active, false)
+        and coalesce(v_update.version, '') <> ''
+        and coalesce(v_update.apk_url, '') <> '',
+      'version', coalesce(v_update.version, ''),
+      'tag', coalesce(v_update.tag, ''),
+      'notes', coalesce(v_update.notes, ''),
+      'apk_url', coalesce(v_update.apk_url, ''),
+      'size_bytes', coalesce(v_update.size_bytes, 0),
+      'sha256', v_update.sha256
     ),
     'server_time', now()
   );

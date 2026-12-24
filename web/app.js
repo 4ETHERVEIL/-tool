@@ -4,6 +4,16 @@
   const CONFIG_STORAGE_KEY = 'xenora_admin_supabase_config';
   const ONLINE_WINDOW_MS = 3 * 60 * 1000;
   const DEFAULT_MAINTENANCE_MESSAGE = 'Xenora Tool sedang dalam maintenance. Silakan coba lagi beberapa saat lagi.';
+  const EMPTY_APP_UPDATE = Object.freeze({
+    active: false,
+    version: '',
+    tag: '',
+    apk_url: '',
+    size_bytes: 0,
+    sha256: null,
+    notes: '',
+    updated_at: null,
+  });
 
   const $ = (id) => document.getElementById(id);
 
@@ -13,6 +23,11 @@
   let announcements = [];
   let appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
   let maintenanceDirty = false;
+  let appUpdate = { ...EMPTY_APP_UPDATE };
+  let releases = [];
+  let releasesLoaded = false;
+  let releasesLoading = false;
+  let updateActionBusy = false;
   let activeFilter = 'all';
   let searchQuery = '';
   let activeTab = 'devices';
@@ -143,6 +158,14 @@
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(date);
+  }
+
+  function formatBytes(value) {
+    const bytes = Number(value) || 0;
+    if (bytes <= 0) return '-';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${bytes} B`;
   }
 
   function relativeTime(value) {
@@ -339,11 +362,110 @@
     }
   }
 
+  function renderUpdate() {
+    const active = Boolean(appUpdate && appUpdate.active && String(appUpdate.version || '').trim());
+    const badge = $('updateBadge');
+    if (badge) {
+      badge.textContent = active ? 'Update aktif' : 'Tidak aktif';
+      badge.className = `badge ${active ? 'active-ann' : 'offline'}`;
+    }
+    const card = $('updateActiveCard');
+    if (card) card.classList.toggle('active', active);
+    const tabBadge = $('updateTabBadge');
+    if (tabBadge) tabBadge.hidden = !active;
+    const summary = $('updateActiveSummary');
+    if (summary) {
+      if (!active) {
+        summary.innerHTML = '<div class="muted">Belum ada update yang diaktifkan. Pilih rilis di bawah lalu klik <strong>Rilis Update</strong>.</div>';
+      } else {
+        const notes = String(appUpdate.notes || '').trim();
+        const notesHtml = notes
+          ? `<div class="update-notes">${escapeHtml(notes)}</div>`
+          : '';
+        summary.innerHTML = `
+          <div class="update-active-version">
+            <span>Versi ${escapeHtml(appUpdate.version)}</span>
+            <span class="release-tag">${escapeHtml(appUpdate.tag || '')}</span>
+          </div>
+          <div class="update-active-meta">APK ${escapeHtml(formatBytes(appUpdate.size_bytes))} · Diaktifkan ${escapeHtml(formatDate(appUpdate.updated_at))}</div>
+          ${notesHtml}
+        `;
+      }
+    }
+    const disableBtn = $('disableUpdateBtn');
+    if (disableBtn) disableBtn.disabled = !active || updateActionBusy;
+    renderReleases();
+  }
+
+  function renderReleases() {
+    const list = $('releaseList');
+    if (!list) return;
+    if (releasesLoading && releases.length === 0) {
+      list.innerHTML = '<div class="empty">Memuat daftar rilis...</div>';
+      return;
+    }
+    if (releases.length === 0) {
+      list.innerHTML = '<div class="empty">Belum ada rilis APK. Build dari Actions akan muncul di sini sebagai draft.</div>';
+      return;
+    }
+    const activeTag = appUpdate && appUpdate.active ? appUpdate.tag : '';
+    list.innerHTML = releases
+      .map((release) => {
+        const tag = String(release.tag || '');
+        const draft = Boolean(release.draft);
+        const isActive = Boolean(activeTag) && activeTag === tag;
+        const assets = Array.isArray(release.assets) ? release.assets : [];
+        const assetsHtml = assets
+          .map((asset) => `<span class="release-asset">${escapeHtml(asset.name || 'APK')} · ${escapeHtml(formatBytes(asset.size))}</span>`)
+          .join('');
+        const notes = String(release.notes || '').trim();
+        const notesHtml = notes ? `<div class="update-notes">${escapeHtml(notes)}</div>` : '';
+        const statusBadge = isActive
+          ? '<span class="badge online">Update aktif</span>'
+          : (draft ? '<span class="badge warning">Draft</span>' : '<span class="badge offline">Sudah terbit</span>');
+        const actionButton = isActive
+          ? '<button class="btn success small" type="button" disabled>Update aktif</button>'
+          : `<button class="btn primary small" type="button" data-release-action="publish" data-tag="${escapeHtml(tag)}" ${updateActionBusy ? 'disabled' : ''}>${draft ? 'Rilis Update' : 'Aktifkan Update'}</button>`;
+        const dateLabel = draft
+          ? `Dibuat ${formatDate(release.created_at)}`
+          : `Terbit ${formatDate(release.published_at || release.created_at)}`;
+        const version = release.version || tag.replace(/^v/i, '');
+        return `
+          <article class="release-card${isActive ? ' active' : ''}">
+            <div class="release-head">
+              <div>
+                <div class="release-title-row">
+                  <span class="release-title">${escapeHtml(release.name || tag || 'Rilis APK')}</span>
+                  <span class="release-tag">${escapeHtml(tag)}</span>
+                </div>
+                <div class="release-meta">Versi ${escapeHtml(version)}${release.prerelease ? ' · Prerelease' : ''}</div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="release-assets">${assetsHtml}</div>
+            ${notesHtml}
+            <div class="release-foot">
+              <span class="release-date">${escapeHtml(dateLabel)}</span>
+              <div class="release-actions">${actionButton}</div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    list.querySelectorAll('[data-release-action="publish"]').forEach((button) => {
+      button.addEventListener('click', () => {
+        publishRelease(button.getAttribute('data-tag') || '');
+      });
+    });
+  }
+
   function renderAll() {
     renderStats();
     renderDevices();
     renderAnnouncements();
     renderMaintenance();
+    renderUpdate();
   }
 
   function openDeviceModal(device) {
@@ -425,14 +547,16 @@
   async function refreshData({ silent = false } = {}) {
     if (!db) return;
     try {
-      const [deviceResult, announcementResult, statusResult] = await Promise.all([
+      const [deviceResult, announcementResult, statusResult, updateResult] = await Promise.all([
         db.from('devices').select('*').order('last_seen', { ascending: false }),
         db.from('announcements').select('*').order('created_at', { ascending: false }),
         db.from('app_status').select('*').eq('id', 1).maybeSingle(),
+        db.from('app_update').select('*').eq('id', 1).maybeSingle(),
       ]);
       if (deviceResult.error) throw deviceResult.error;
       if (announcementResult.error) throw announcementResult.error;
       if (statusResult.error) throw statusResult.error;
+      if (updateResult.error) throw updateResult.error;
       devices = Array.isArray(deviceResult.data) ? deviceResult.data : [];
       announcements = Array.isArray(announcementResult.data) ? announcementResult.data : [];
       appStatus = statusResult.data || {
@@ -440,11 +564,106 @@
         message: DEFAULT_MAINTENANCE_MESSAGE,
         updated_at: null,
       };
+      appUpdate = updateResult.data ? { ...EMPTY_APP_UPDATE, ...updateResult.data } : { ...EMPTY_APP_UPDATE };
       showError($('dataError'), '');
       renderAll();
       if (!silent) toast('Data diperbarui.');
     } catch (error) {
       showError($('dataError'), friendlyDataError(error));
+    }
+  }
+
+  async function invokeReleaseFunction(payload) {
+    if (!db) throw new Error('Belum terhubung ke Supabase.');
+    const { data, error } = await db.functions.invoke('xenora-release', { body: payload });
+    if (error) {
+      let message = error.message || 'Gagal memanggil server rilis.';
+      try {
+        const context = error.context;
+        if (context && typeof context.json === 'function') {
+          const details = await context.json();
+          if (details && details.error) message = details.error;
+        }
+      } catch (_) {
+        // keep the original error message
+      }
+      throw new Error(message);
+    }
+    if (data && data.error) throw new Error(data.error);
+    return data || {};
+  }
+
+  async function loadReleases({ silent = false } = {}) {
+    if (!db || releasesLoading) return;
+    releasesLoading = true;
+    showError($('updateError'), '');
+    renderReleases();
+    try {
+      const data = await invokeReleaseFunction({ action: 'list' });
+      releases = Array.isArray(data.releases) ? data.releases : [];
+      releasesLoaded = true;
+      if (!silent) toast('Daftar rilis diperbarui.');
+    } catch (error) {
+      showError($('updateError'), error.message || 'Gagal memuat daftar rilis.');
+    } finally {
+      releasesLoading = false;
+      renderReleases();
+    }
+  }
+
+  async function publishRelease(tag) {
+    if (!db || !tag || updateActionBusy) return;
+    const release = releases.find((item) => item.tag === tag);
+    const isDraft = Boolean(release && release.draft);
+    const confirmMessage = isDraft
+      ? `Rilis update ${tag} ke pengguna? Release draft akan dipublikasikan dan dialog update langsung aktif di aplikasi.`
+      : `Aktifkan update ${tag} untuk pengguna? Dialog update akan tampil di aplikasi dengan versi lebih lama.`;
+    if (!window.confirm(confirmMessage)) return;
+    updateActionBusy = true;
+    showError($('updateError'), '');
+    renderUpdate();
+    try {
+      const data = await invokeReleaseFunction({ action: 'publish', tag });
+      toast(`Update ${data?.update?.version || tag} dirilis ke pengguna.`);
+      await loadReleases({ silent: true });
+      await refreshData({ silent: true });
+    } catch (error) {
+      await loadReleases({ silent: true });
+      showError($('updateError'), error.message || 'Gagal merilis update.');
+      toast(error.message || 'Gagal merilis update.', true);
+    } finally {
+      updateActionBusy = false;
+      renderUpdate();
+    }
+  }
+
+  async function handleDisableUpdate() {
+    if (!db || updateActionBusy || !appUpdate?.active) return;
+    const ok = window.confirm('Matikan update untuk pengguna? Release tetap tersimpan, tetapi dialog update tidak lagi ditampilkan di APK 1.2.2 ke atas.');
+    if (!ok) return;
+    updateActionBusy = true;
+    showError($('updateError'), '');
+    renderUpdate();
+    try {
+      const { error } = await db.from('app_update').update({
+        active: false,
+        updated_at: new Date().toISOString(),
+      }).eq('id', 1);
+      if (error) {
+        const message = friendlyDataError(error);
+        showError($('updateError'), message);
+        toast(message, true);
+        return;
+      }
+      toast('Update dinonaktifkan untuk pengguna.');
+      await refreshData({ silent: true });
+    } catch (error) {
+      const message = friendlyDataError(error);
+      showError($('updateError'), message);
+      toast(message, true);
+    } finally {
+      updateActionBusy = false;
+      renderUpdate();
     }
   }
 
@@ -557,6 +776,15 @@
     }
   }
 
+  function resetUpdateState() {
+    appUpdate = { ...EMPTY_APP_UPDATE };
+    releases = [];
+    releasesLoaded = false;
+    releasesLoading = false;
+    updateActionBusy = false;
+    showError($('updateError'), '');
+  }
+
   function showSetup(prefill = null) {
     stopPolling();
     currentUser = null;
@@ -564,6 +792,7 @@
     announcements = [];
     appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
     maintenanceDirty = false;
+    resetUpdateState();
     setView('setupView');
     showError($('setupError'), '');
     const config = prefill || loadConfig();
@@ -576,6 +805,7 @@
   function showLogin() {
     stopPolling();
     maintenanceDirty = false;
+    resetUpdateState();
     setView('loginView');
     showError($('loginError'), '');
     $('loginPassword').value = '';
@@ -583,8 +813,10 @@
 
   function showApp(user) {
     currentUser = user;
+    resetUpdateState();
     setView('appView');
     $('adminEmail').textContent = user?.email || 'admin';
+    switchTab(activeTab);
     refreshData({ silent: true });
     startPolling();
   }
@@ -655,17 +887,21 @@
   }
 
   function switchTab(tab) {
-    activeTab = ['devices', 'announcements', 'maintenance'].includes(tab) ? tab : 'devices';
+    activeTab = ['devices', 'announcements', 'maintenance', 'update'].includes(tab) ? tab : 'devices';
     document.querySelectorAll('.tab').forEach((button) => {
       button.classList.toggle('active', button.getAttribute('data-tab') === activeTab);
     });
     hide($('devicesSection'));
     hide($('announcementsSection'));
     hide($('maintenanceSection'));
+    hide($('updateSection'));
     if (activeTab === 'announcements') {
       show($('announcementsSection'));
     } else if (activeTab === 'maintenance') {
       show($('maintenanceSection'));
+    } else if (activeTab === 'update') {
+      show($('updateSection'));
+      if (!releasesLoaded && !releasesLoading) loadReleases({ silent: true });
     } else {
       show($('devicesSection'));
     }
@@ -697,6 +933,9 @@
     });
 
     $('refreshBtn').addEventListener('click', () => refreshData());
+
+    $('updateRefreshBtn').addEventListener('click', () => loadReleases());
+    $('disableUpdateBtn').addEventListener('click', handleDisableUpdate);
 
     $('maintenanceForm').addEventListener('submit', handleMaintenanceSubmit);
     $('maintenanceToggle').addEventListener('change', () => {

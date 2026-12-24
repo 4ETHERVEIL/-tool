@@ -10,6 +10,7 @@ Fitur:
 - Catatan admin per perangkat.
 - Kirim / nonaktifkan / hapus pengumuman yang akan tampil di aplikasi.
 - Tab **Maintenance**: mode maintenance global dengan toggle aktif/nonaktif + pesan maintenance yang tampil di semua perangkat (perangkat yang diblokir tetap melihat layar blokir). Tab menampilkan badge **Aktif** saat maintenance menyala.
+- Tab **Update**: daftar rilis APK (draft & sudah terbit) dari Edge Function, tombol **Rilis Update** untuk mempublikasikan rilis dan mengaktifkan dialog update di APK 1.2.2+, serta tombol **Matikan Update** untuk menonaktifkan target update. Tab menampilkan badge **Aktif** saat target update menyala.
 
 ## 1. Siapkan Supabase
 
@@ -49,7 +50,7 @@ Catatan: jika repo dijadikan **private**, GitHub Pages pada repo private memerlu
 
 ## 3. Menghubungkan ke APK Xenora Tool
 
-Project URL (`https://fiitspyqsmsxdxoexacv.supabase.co`) dan anon public key tersedia di `web/config.js`. APK versi 1.2.1 ke atas memanggil RPC `device_heartbeat` saat aplikasi dibuka/resume dan setiap 60 detik selama aplikasi di depan.
+Project URL (`https://fiitspyqsmsxdxoexacv.supabase.co`) dan anon public key tersedia di `web/config.js`. APK versi 1.2.1 ke atas memanggil RPC `device_heartbeat` saat aplikasi dibuka/resume dan setiap 60 detik selama aplikasi di depan. Mulai APK 1.2.2, heartbeat juga membawa target update dari admin panel.
 
 ```http
 POST {SUPABASE_URL}/rest/v1/rpc/device_heartbeat
@@ -61,7 +62,7 @@ Content-Type: application/json
   "p_device_key": "xnr-48291",
   "p_device_model": "Infinix X669C",
   "p_android_version": "12",
-  "p_app_version": "1.2.1"
+  "p_app_version": "1.2.2"
 }
 ```
 
@@ -81,6 +82,15 @@ Response:
     "active": false,
     "message": "Xenora Tool sedang dalam maintenance. Silakan coba lagi beberapa saat lagi."
   },
+  "update": {
+    "active": false,
+    "version": "",
+    "tag": "",
+    "notes": "",
+    "apk_url": "",
+    "size_bytes": 0,
+    "sha256": null
+  },
   "server_time": "..."
 }
 ```
@@ -88,11 +98,27 @@ Response:
 - `status = "blocked"` → aplikasi menampilkan layar diblokir dan tidak bisa dipakai sampai admin membuka blokir.
 - `maintenance.active = true` → perangkat yang tidak diblokir menampilkan layar maintenance dan tidak bisa memakai aplikasi sampai admin mematikan mode maintenance. Status maintenance di-cache dan tetap dipakai saat offline.
 - `announcement` tidak null → aplikasi menampilkan pengumuman terbaru sekali per pengumuman (tidak tampil saat perangkat diblokir atau maintenance).
+- `update.active = true` dan versinya lebih baru dari versi terpasang → aplikasi menampilkan dialog update dari target admin panel; APK diunduh di dalam aplikasi dengan verifikasi ukuran + SHA-256 lalu pemasang Android dibuka. Jika tidak aktif atau versinya tidak lebih baru, dialog update tidak muncul. Detail ada di bagian Edge Function rilis di bawah.
 - `device_key` berisi UID perangkat `xnr-XXXXX` (5 digit angka) yang dihitung deterministik dari `ANDROID_ID` (SHA-256 mod 100000). UID tetap sama setelah clear data/uninstall/reinstall selama signing key aplikasi sama dan perangkat tidak di-factory reset; UID ditampilkan di pojok kanan atas header aplikasi.
 - Karena 5 digit hanya punya 100.000 kombinasi, dua perangkat secara teori bisa mendapat UID yang sama.
+
+## 4. Edge Function rilis (tab Update)
+
+Tab **Update** memakai Edge Function `xenora-release` di [`../supabase/functions/xenora-release/index.ts`](../supabase/functions/xenora-release/index.ts).
+
+- Alur: push `apk/**` → CI build + artifact `xenora-tool-<versi>-release-apk` + **draft** GitHub Release. Draft tidak muncul di `/releases/latest`, jadi pengguna belum menerima dialog update.
+- Buka panel → tab **Update** → klik **Rilis Update** pada draft yang sudah dicek. Edge Function mempublikasikan draft di GitHub, mengambil asset APK (URL, ukuran, SHA-256, catatan maks 4 poin), lalu mengaktifkan target di tabel `app_update`.
+- Heartbeat `device_heartbeat` mengembalikan `update` dari `app_update`; APK 1.2.2+ menampilkan dialog hanya jika `update.active = true` dan versinya lebih baru. **Matikan Update** menonaktifkan target untuk APK 1.2.2+.
+- Secret Edge Function (disimpan di Supabase, **bukan** di repo/APK):
+  - `GITHUB_RELEASE_TOKEN` — GitHub fine-grained token untuk repo `4ETHERVEIL/-tool`, permission **Contents: Read and write**.
+  - `GITHUB_REPO` — `4ETHERVEIL/-tool` (opsional, default).
+- Deploy function membutuhkan Supabase Personal Access Token (cukup saat deploy; boleh di-revoke setelahnya) dan `schema.sql` terbaru sudah dijalankan agar tabel `app_update` + field `update` pada RPC tersedia.
+- Catatan kompatibilitas: APK 1.2.1 masih mengecek GitHub Release terbaru yang sudah terbit. Draft aman, tetapi setelah admin menekan **Rilis Update**, pengguna 1.2.1 juga akan melihat dialog update; **Matikan Update** hanya berlaku untuk 1.2.2+.
 
 ## Keamanan
 
 - RLS aktif: hanya user `authenticated` (admin) yang bisa membaca/mengubah tabel lewat panel.
 - Role `anon` tidak punya akses langsung ke tabel; hanya boleh menjalankan RPC `device_heartbeat`.
+- Tabel `app_update` hanya bisa diakses role `authenticated`; target update dikirim ke APK lewat RPC `device_heartbeat`.
+- Edge Function `xenora-release` memverifikasi JWT admin dan menyimpan token GitHub hanya di secret Supabase (tidak pernah masuk repo atau APK).
 - Nonaktifkan signup publik supaya hanya akun admin yang dibuat manual yang bisa login.

@@ -19,11 +19,22 @@ data class DeviceMaintenance(
     val message: String,
 )
 
+data class DeviceUpdate(
+    val active: Boolean,
+    val version: String,
+    val tagName: String,
+    val notes: String,
+    val downloadUrl: String,
+    val sizeBytes: Long,
+    val sha256: String?,
+)
+
 data class DeviceHeartbeat(
     val blocked: Boolean,
     val blockedAt: String?,
     val announcement: DeviceAnnouncement?,
     val maintenance: DeviceMaintenance,
+    val update: DeviceUpdate,
 )
 
 /**
@@ -109,11 +120,29 @@ object DeviceControl {
                 active = maintenanceObj?.optBoolean("active", false) ?: false,
                 message = maintenanceObj?.optString("message").orEmpty().trim(),
             )
+            val updateObj = json.optJSONObject("update")
+            val updateSha = if (updateObj == null || updateObj.isNull("sha256")) {
+                null
+            } else {
+                updateObj.optString("sha256").trim().lowercase().takeIf { value ->
+                    value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
+                }
+            }
+            val update = DeviceUpdate(
+                active = updateObj?.optBoolean("active", false) ?: false,
+                version = updateObj?.optString("version").orEmpty().trim(),
+                tagName = updateObj?.optString("tag").orEmpty().trim(),
+                notes = updateObj?.optString("notes").orEmpty().trim(),
+                downloadUrl = updateObj?.optString("apk_url").orEmpty().trim(),
+                sizeBytes = (updateObj?.optLong("size_bytes", 0L) ?: 0L).coerceAtLeast(0L),
+                sha256 = updateSha,
+            )
             return DeviceHeartbeat(
                 blocked = blocked,
                 blockedAt = blockedAt,
                 announcement = announcement,
                 maintenance = maintenance,
+                update = update,
             )
         } finally {
             connection.disconnect()

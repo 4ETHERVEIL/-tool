@@ -1,6 +1,6 @@
-# Xenora Tool 1.2.1
+# Xenora Tool 1.2.2
 
-> **Download APK:** unduh `xenora-tool-1.2.1-release.apk` (release bertanda tangan) di halaman **[Releases](../../releases/latest)**. APK yang sama juga tersedia sebagai artifact `xenora-tool-1.2.1-release-apk` di tab **Actions**.
+> **Download APK:** build bertanda tangan tersedia sebagai artifact `xenora-tool-1.2.2-release-apk` di tab **Actions** dan sebagai draft release yang bisa dicek dulu. Setelah lolos pengecekan, admin menekan **Rilis Update** di panel web untuk mempublikasikan `xenora-tool-1.2.2-release.apk` di halaman **[Releases](../../releases)**.
 
 Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
 
@@ -10,7 +10,7 @@ Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent
 - **UID & kontrol perangkat** — setiap perangkat punya UID `xnr-XXXXX` (5 digit angka, dihitung dari `ANDROID_ID` sehingga tetap sama setelah clear data/reinstall) yang tampil di pojok kanan atas header dan terdaftar di admin panel. Aplikasi mengirim heartbeat ke Supabase saat dibuka dan tiap 60 detik; admin bisa memblokir/membuka blokir perangkat (layar blokir tidak dapat dilewati), menyalakan mode maintenance global (layar maintenance tidak dapat dilewati), dan mengirim pengumuman yang tampil sebagai dialog.
 - **Proteksi anti-tamper** — APK yang diubah, di-resign dengan kunci lain, atau di-rename (package/applicationId berbeda) akan menolak berjalan dan menampilkan layar “APK ini telah dimodifikasi”. Kode Kotlin/Java diobfuscate dengan R8 (resource shrinking dimatikan agar video `res/raw` tidak terhapus); verifikasi tanda tangan dilakukan di Kotlin dan di native engine Rust (membaca APK Signing Block v2/v3).
 
-Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.2.1`.
+Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.2.2`. Build CI hanya membuat **draft release**; publikasi ke pengguna dilakukan manual dari panel admin.
 
 ---
 
@@ -29,13 +29,13 @@ Fitur pendukung:
 - **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start dan tidak dapat dilewati (ketuk layar diabaikan, Back ditahan) sampai video selesai, lalu otomatis masuk ke aplikasi. Seluruh ikon (launcher, header, welcome dialog) memakai tanda **X** cyan dari ikon aplikasi di atas latar hitam polos (tanpa lingkaran).
 - **Gerbang akses storage** — setelah splash, pengguna wajib mengaktifkan akses storage lewat tombol **Review storage access**; tanpa izin tersebut menu utama tidak bisa dimasuki. Bagian akses storage di Settings sudah dihapus karena izin diaktifkan di awal.
 - **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan daftar fitur rilis saat ini di dalam aplikasi.
-- **Update di dalam aplikasi** — setiap aplikasi dibuka, versi terbaru dicek otomatis ke GitHub Releases. Jika ada versi lebih baru, dialog update muncul; tombol **Update sekarang** mengunduh APK langsung di dalam aplikasi dengan bilah progres, lalu membuka pemasang Android setelah selesai — tanpa membuka link GitHub. Cek manual tersedia di **Settings → Version → Check for update**.
+- **Update terkontrol dari admin panel** — build CI membuat draft release beserta artifact APK untuk dicek dulu. APK 1.2.2 ke atas menampilkan dialog update hanya setelah admin menekan **Rilis Update** di tab **Update** panel web; heartbeat mengirim target aktif (versi, URL APK, ukuran, SHA-256, ringkasan maksimal 4 poin). Tombol **Update sekarang** mengunduh APK langsung di dalam aplikasi dengan bilah progres dan verifikasi checksum, lalu membuka pemasang Android setelah selesai. Dialog update tidak dapat ditutup sebelum update dan tidak memiliki tombol Nanti. Cek manual tersedia di **Settings → Version → Check for update**.
 - Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
 - Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
 - Editor teks bawaan (UTF-8) untuk file `.lua`, `.json`, `.ini`, `.txt`, dll.; file biner/terlalu besar menampilkan info, share, buka dengan aplikasi lain, dan hapus (dengan konfirmasi).
 - Activity record lokal (maksimal 200 entri) + ekspor JSON lewat document picker.
 - Preferensi: verifikasi repack, fast repack levels, scan `PAK_UNPACK` saat decompile, mode compile (`PUBG Mobile` / `Standard Lua 5.3`), suara selesai.
-- **Pemrosesan file tetap di perangkat** — izin `INTERNET` hanya dipakai untuk cek update GitHub, mengunduh APK update, dan heartbeat kontrol perangkat ke Supabase; tanpa analytics dan tanpa upload file pengguna.
+- **Pemrosesan file tetap di perangkat** — izin `INTERNET` hanya dipakai untuk heartbeat kontrol perangkat (termasuk target update) dan mengunduh APK update dari server rilis; tanpa analytics dan tanpa upload file pengguna.
 - **Catatan proteksi** — APK tetap berupa arsip ZIP sehingga isinya (resource, video, native library) secara teknis masih bisa dilihat dengan tool seperti MT Manager; yang dicegah adalah APK hasil modifikasi/rename/resign agar tidak bisa dijalankan, serta kode Kotlin/Java disamarkan dengan R8.
 
 ---
@@ -74,8 +74,9 @@ apk/engine/               Workspace Rust (native engine)
   vendor/unluac/          unluac-rs (MIT, di-patch lokal)
   third_party/lua-5.3.6/  Source Lua 5.3.6 (MIT) + lua_shim.c
 apk/scripts/build-engine.sh  Cross-compile engine → jniLibs/<abi>/libxenora_engine.so
-.github/workflows/build.yml  CI: test engine → build .so → assembleRelease (signed) → verify → upload APK
+.github/workflows/build.yml  CI: test engine → build .so → assembleRelease (signed) → verify → upload APK → draft release
 .github/workflows/pages.yml  CI: deploy folder web/ ke GitHub Pages
+supabase/functions/xenora-release/index.ts  Edge Function: daftar draft + publikasi rilis + target update
 web/                      Admin panel web (HTML/CSS/JS + Supabase)
   index.html, styles.css, app.js
   supabase/schema.sql     Tabel, RLS, dan RPC device_heartbeat
@@ -94,7 +95,7 @@ web/                      Admin panel web (HTML/CSS/JS + Supabase)
 
 ### Admin panel web (tahap awal)
 
-Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, pengumuman, dan mode maintenance global. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel sudah terhubung ke project Supabase Xenora Tool (`web/config.js`, hanya berisi URL + anon public key) dan di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. APK versi 1.2.1 ke atas mengirim heartbeat ke RPC `device_heartbeat` saat dibuka/resume dan setiap 60 detik selama aplikasi di depan, sehingga perangkat muncul di panel dan bisa diblokir, diberi pengumuman, atau dikenai mode maintenance global.
+Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, pengumuman, mode maintenance global, dan tab **Update** untuk melihat rilis APK lalu menekan **Rilis Update** atau **Matikan Update**. Skema database ada di `web/supabase/schema.sql`, sedangkan Edge Function rilis ada di `supabase/functions/xenora-release/index.ts`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel sudah terhubung ke project Supabase Xenora Tool (`web/config.js`, hanya berisi URL + anon public key) dan di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. APK versi 1.2.1 ke atas mengirim heartbeat ke RPC `device_heartbeat` saat dibuka/resume dan setiap 60 detik selama aplikasi di depan, sehingga perangkat muncul di panel dan bisa diblokir, diberi pengumuman, dikenai mode maintenance global, atau menerima target update aplikasi.
 
 ### Aturan pencocokan Repack
 
@@ -133,9 +134,9 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
    - memverifikasi signature APK dengan `apksigner` (DN `CN=XenoraDev` + SHA-256 sertifikat);
    - memverifikasi resource wajib ada di APK (`raw/splash_video`, `raw/studio_video`, `drawable/ic_xenora_x`, dan minimal 2 file `.mp4`);
    - memverifikasi APK yang sama dengan perintah native `verify --apk` (host build);
-   - mengunggah artifact **`xenora-tool-1.2.1-release-apk`** yang berisi `app-release.apk`;
-   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.2.1-release.apk`** di GitHub Release `v1.2.1` (`gh release upload --clobber`), memperbarui judul + keterangan rilis ringkas dari daftar `UPDATE_HIGHLIGHTS` di `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt`, dan memindahkan tag `v1.2.1` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
-5. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
+   - mengunggah artifact **`xenora-tool-1.2.2-release-apk`** yang berisi `app-release.apk`;
+   - pada push ke `main`/`master` atau `workflow_dispatch`, membuat atau memperbarui **draft** GitHub Release `v1.2.2` dengan asset `xenora-tool-1.2.2-release.apk` dan keterangan rilis ringkas (maksimal 4 poin dari `UPDATE_HIGHLIGHTS` di `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt`). Draft tidak muncul di `/releases/latest`, sehingga pengguna belum menerima dialog update. Jika rilis versi tersebut sudah pernah dipublikasikan, workflow tidak mengubahnya — naikkan `versionName` untuk build berikutnya. Publikasi ke pengguna hanya dilakukan lewat tombol **Rilis Update** di tab **Update** panel admin.
+5. Unduh artifact atau draft release dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64 untuk mengecek build. Setelah lolos pengecekan, buka panel admin → tab **Update** → **Rilis Update**. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
 > Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`apk/scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.
 
@@ -170,9 +171,9 @@ Unit test JVM: `(cd apk && ./gradlew testDebugUnitTest)`.
 ## Kustomisasi sebelum build
 
 - **Link Owner / Community** — edit `apk/app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
-- **Daftar fitur About & ringkasan update** — edit `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES` untuk About, `UPDATE_HIGHLIGHTS` untuk ringkasan dialog update dan keterangan rilis GitHub yang singkat).
+- **Daftar fitur About & ringkasan update** — edit `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES` untuk About, `UPDATE_HIGHLIGHTS` untuk ringkasan dialog update dan keterangan rilis yang singkat, maksimal 4 poin).
 - **Nama aplikasi** — `apk/app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
-- **Versi** — `versionName = "1.2.1"` di `apk/app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
+- **Versi** — `versionName = "1.2.2"` di `apk/app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `apk/app/build.gradle.kts` dan `namespace`.
 
 ---
@@ -181,7 +182,7 @@ Unit test JVM: `(cd apk && ./gradlew testDebugUnitTest)`.
 
 - **Settings → Native engine: UNAVAILABLE** — `libxenora_engine.so` tidak ada/terkompilasi untuk ABI perangkat. Jalankan `apk/scripts/build-engine.sh` atau workflow GitHub Actions, lalu install ulang APK.
 - **Layar Review storage access muncul terus** — izin storage belum diberikan. Aktifkan **Allow access to manage all files** (Android 11+) atau izin storage (Android 8–10), lalu kembali ke aplikasi; status dicek ulang otomatis saat resume.
-- **Update tidak muncul / gagal diunduh** — aplikasi mengecek `https://api.github.com/repos/4ETHERVEIL/-tool/releases/latest` saat dibuka; pastikan koneksi internet aktif dan release terbaru sudah punya asset APK. Coba lagi lewat **Settings → Version → Check for update** atau tombol **Coba unduh lagi** di dialog. Saat install pertama kali, izinkan pemasangan dari Xenora Tool bila diminta.
+- **Update tidak muncul / gagal diunduh** — APK 1.2.2 ke atas hanya menampilkan dialog update jika admin sudah menekan **Rilis Update** di tab **Update** panel web dan target update aktif; heartbeat dicek saat buka/resume dan setiap 60 detik. Pastikan rilis sudah dipublikasikan dan memiliki asset APK, lalu coba **Settings → Version → Check for update** atau tombol **Coba unduh lagi** di dialog. Saat install pertama kali, izinkan pemasangan dari Xenora Tool bila diminta.
 - **Import gagal / ekstensi ditolak** — `PAK_ORIGINAL` hanya menerima `.pak`; `LUA_ORIGINAL` menerima `.lua`/`.luac`; `LUA_UNPACK` hanya `.lua`.
 - **Repack: “No files in EDITTED match entries…”** — pastikan hasil Compile Lua ada di `EDITTED/` dan strukturnya cocok dengan manifest (`<key>` persis, suffix path, atau basename unik). Cek jumlah **Matching EDITTED files** di panel Repack.
 - **Repack: “data does not fit the allocated slot”** — file yang diedit lebih besar dari slot entri aslinya. Repack bersifat patch in-place; kurangi ukuran file edit (mis. source Lua yang lebih ringkas) lalu compile dan repack ulang.

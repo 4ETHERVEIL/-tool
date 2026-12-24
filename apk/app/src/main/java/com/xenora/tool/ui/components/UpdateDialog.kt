@@ -39,9 +39,8 @@ import com.xenora.tool.util.formatBytes
 import kotlin.math.roundToInt
 
 /**
- * Popup shown automatically when the latest GitHub release is newer than the
- * installed version. Downloading and installing happen inside the app; no
- * browser or GitHub link is opened.
+ * Popup shown automatically when the admin-activated update target is newer
+ * than the installed version. Downloading and installing happen inside the app.
  */
 @Composable
 fun UpdateDialog(viewModel: XenoraViewModel) {
@@ -174,19 +173,22 @@ private fun AvailableBody(info: UpdateInfo) {
 
 /** Keeps update notes short: at most four essential points, never a full changelog. */
 private fun conciseUpdateNotes(info: UpdateInfo): List<String> {
+    fun keep(line: String): Boolean =
+        line.isNotEmpty() && !line.contains("github", ignoreCase = true)
+
     val bulletPrefixes = listOf("- ", "* ", "• ")
     val bullets = info.notes.lineSequence()
         .map { it.trim() }
         .filter { line -> bulletPrefixes.any { line.startsWith(it) } }
         .map { line -> line.drop(2).trim() }
-        .filter { it.isNotEmpty() }
+        .filter { keep(it) }
         .take(4)
         .toList()
     if (bullets.isNotEmpty()) return bullets
 
     val plainLines = info.notes.lineSequence()
         .map { it.trim() }
-        .filter { it.isNotEmpty() && !it.endsWith(":") }
+        .filter { it.isNotEmpty() && !it.endsWith(":") && keep(it) }
         .take(4)
         .toList()
     return plainLines.ifEmpty { ReleaseInfo.UPDATE_HIGHLIGHTS.take(4) }

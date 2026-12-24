@@ -43,7 +43,7 @@
           <button class="btn primary full" type="submit">Simpan &amp; Lanjut</button>
         </form>
         <div class="hint">
-          Jalankan <code>supabase/schema.sql</code> di Supabase SQL Editor sebelum memakai panel ini.
+          Jalankan <code>web/supabase/schema.sql</code> di Supabase SQL Editor sebelum memakai panel ini.
         </div>
       </div>
     </section>
@@ -99,6 +99,10 @@
         <button class="tab" data-tab="maintenance" type="button">
           Maintenance
           <span class="tab-badge" id="maintenanceTabBadge" hidden>Aktif</span>
+        </button>
+        <button class="tab" data-tab="update" type="button">
+          Update
+          <span class="tab-badge update" id="updateTabBadge" hidden>Aktif</span>
         </button>
       </div>
 
@@ -174,6 +178,41 @@
                 <button class="btn primary" id="maintenanceSaveBtn" type="submit">Simpan Mode Maintenance</button>
               </div>
             </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="updateSection" hidden>
+        <div class="update-wrap">
+          <section class="card update-active-card" id="updateActiveCard">
+            <div class="maintenance-head">
+              <div>
+                <div class="kicker">TARGET UPDATE APLIKASI</div>
+                <h2>Status Update</h2>
+                <p class="muted">Dialog update di APK 1.2.2 ke atas hanya muncul setelah target diaktifkan dari panel ini.</p>
+              </div>
+              <span class="badge offline" id="updateBadge">Tidak aktif</span>
+            </div>
+            <div class="update-active-summary" id="updateActiveSummary"></div>
+            <div class="update-actions">
+              <button class="btn danger" id="disableUpdateBtn" type="button" disabled>Matikan Update</button>
+            </div>
+            <div class="hint">
+              APK 1.2.2 ke atas mengikuti target aktif ini lewat heartbeat. APK 1.2.1 masih membaca rilis terbaru yang sudah terbit.
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="update-list-head">
+              <div>
+                <div class="kicker">RILIS APK</div>
+                <h2>Daftar Rilis</h2>
+                <p class="muted">Build otomatis dibuat sebagai draft. Unduh dan cek APK-nya dulu, lalu klik <strong>Rilis Update</strong> untuk mempublikasikan rilis dan mengaktifkan dialog update di aplikasi.</p>
+              </div>
+              <button class="btn ghost small" id="updateRefreshBtn" type="button">Refresh</button>
+            </div>
+            <div id="updateError" class="error box-error" hidden></div>
+            <div id="releaseList" class="release-list"></div>
           </section>
         </div>
       </section>

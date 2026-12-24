@@ -21,6 +21,7 @@ import com.xenora.tool.core.DeviceControl
 import com.xenora.tool.core.DeviceHeartbeat
 import com.xenora.tool.core.DeviceIdentity
 import com.xenora.tool.core.DeviceStateStore
+import com.xenora.tool.core.DeviceUpdate
 import com.xenora.tool.core.DirEntry
 import com.xenora.tool.core.DirListing
 import com.xenora.tool.core.EngineEvent
@@ -99,7 +100,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     var importInProgress by mutableStateOf(false)
     var importMessage by mutableStateOf<String?>(null)
 
-    // In-app update (checked automatically against the latest GitHub release)
+    // In-app update (admin-activated target delivered by the heartbeat)
     var updateInfo by mutableStateOf<UpdateInfo?>(null)
         private set
     var updatePhase by mutableStateOf(UpdatePhase.IDLE)
@@ -157,6 +158,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     private var updateJob: Job? = null
     private var updateJobId = 0
     private var heartbeatJob: Job? = null
+    private var pendingManualUpdateCheck = false
     private var installResumeArmed = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val updateApkFile: File
@@ -167,7 +169,6 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         refreshStorageAndWorkspace()
         refreshEngine()
         showWelcome = !prefs.welcomeSeen
-        checkForUpdate()
         refreshDeviceStatus()
     }
 
@@ -438,8 +439,29 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     // ---------------------------------------------------------------------
 
     /** Pings the backend; network failures keep the last cached blocked state. */
-    fun refreshDeviceStatus() {
-        if (heartbeatJob?.isActive == true) return
+    fun refreshDeviceStatus(manualCheck: Boolean = false) {
+        if (manualCheck) {
+            if (updatePhase == UpdatePhase.CHECKING || updatePhase == UpdatePhase.DOWNLOADING) return
+            if (updateInfo != null &&
+                (updatePhase == UpdatePhase.AVAILABLE || updatePhase == UpdatePhase.READY)
+            ) {
+                updateDialogDismissed = false
+                return
+            }
+        }
+        if (heartbeatJob?.isActive == true) {
+            if (manualCheck) {
+                updatePhase = UpdatePhase.CHECKING
+                updateError = null
+                pendingManualUpdateCheck = true
+            }
+            return
+        }
+        if (manualCheck) {
+            updatePhase = UpdatePhase.CHECKING
+            updateError = null
+            pendingManualUpdateCheck = true
+        }
         heartbeatJob = viewModelScope.launch {
             val result: Result<DeviceHeartbeat> = withContext(Dispatchers.IO) {
                 try {
@@ -450,11 +472,33 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
                     Result.failure(error)
                 }
             }
-            result.onSuccess { applyHeartbeat(it) }
+            val manual = pendingManualUpdateCheck
+            result.onSuccess { heartbeat ->
+                val hasUpdate = applyHeartbeat(heartbeat)
+                if (manual) {
+                    pendingManualUpdateCheck = false
+                    if (!hasUpdate) {
+                        updatePhase = UpdatePhase.IDLE
+                        toastMessage =
+                            "Xenora Tool sudah versi terbaru (${BuildConfig.VERSION_NAME})."
+                    }
+                }
+            }.onFailure { error ->
+                if (manual) {
+                    pendingManualUpdateCheck = false
+                    updatePhase = if (updateInfo != null) {
+                        UpdatePhase.AVAILABLE
+                    } else {
+                        UpdatePhase.IDLE
+                    }
+                    toastMessage =
+                        "Gagal cek update: ${error.message ?: "jaringan tidak tersedia"}"
+                }
+            }
         }
     }
 
-    private fun applyHeartbeat(heartbeat: DeviceHeartbeat) {
+    private fun applyHeartbeat(heartbeat: DeviceHeartbeat): Boolean {
         val wasBlocked = deviceBlocked
         val wasMaintenance = deviceMaintenance
         deviceBlocked = heartbeat.blocked
@@ -473,9 +517,10 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         ) {
             cancelTask()
         }
+        val hasUpdate = applyUpdateTarget(heartbeat.update)
         if (heartbeat.blocked || maintenance.active) {
             announcement = null
-            return
+            return hasUpdate
         }
         val latest = heartbeat.announcement
         if (latest == null) {
@@ -485,6 +530,65 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         } else if (announcement?.id == latest.id) {
             announcement = null
         }
+        return hasUpdate
+    }
+
+    /**
+     * Applies the admin-activated update target. Only an active, newer version
+     * with a download URL can open the update dialog.
+     */
+    private fun applyUpdateTarget(target: DeviceUpdate): Boolean {
+        val hasUpdate = target.active &&
+            target.version.isNotBlank() &&
+            target.downloadUrl.isNotBlank() &&
+            UpdateManager.isNewerVersion(target.version, BuildConfig.VERSION_NAME)
+        if (!hasUpdate) {
+            if (updatePhase == UpdatePhase.DOWNLOADING) {
+                updateJobId += 1
+                updateJob?.cancel()
+                updateJob = null
+            }
+            if (updatePhase != UpdatePhase.READY) {
+                updateInfo = null
+                updatePhase = UpdatePhase.IDLE
+                updateDialogDismissed = false
+                updateProgress = 0f
+                updateDownloadedBytes = 0L
+                updateTotalBytes = 0L
+                updateError = null
+            }
+            return false
+        }
+        val tag = target.tagName.ifBlank { "v${target.version}" }
+        val current = updateInfo
+        val sameTarget = current != null &&
+            current.version == target.version &&
+            current.tagName == tag &&
+            current.downloadUrl == target.downloadUrl
+        if (!sameTarget) {
+            if (updatePhase == UpdatePhase.DOWNLOADING) {
+                updateJobId += 1
+                updateJob?.cancel()
+                updateJob = null
+            }
+            updateInfo = UpdateInfo(
+                version = target.version,
+                tagName = tag,
+                notes = target.notes,
+                downloadUrl = target.downloadUrl,
+                sizeBytes = target.sizeBytes,
+                sha256 = target.sha256,
+            )
+            updateDialogDismissed = false
+            updateProgress = 0f
+            updateDownloadedBytes = 0L
+            updateTotalBytes = target.sizeBytes
+            updateError = null
+            updatePhase = UpdatePhase.AVAILABLE
+        } else if (updatePhase == UpdatePhase.IDLE || updatePhase == UpdatePhase.CHECKING) {
+            updatePhase = UpdatePhase.AVAILABLE
+        }
+        return true
     }
 
     fun dismissAnnouncement() {
@@ -496,7 +600,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     // In-app update
     // ---------------------------------------------------------------------
 
-    /** Checks the latest GitHub release; silently stays idle on startup failures. */
+    /** Checks the admin-activated update target via heartbeat. */
     fun checkForUpdate(manual: Boolean = false) {
         if (updatePhase == UpdatePhase.CHECKING || updatePhase == UpdatePhase.DOWNLOADING) return
         if (manual && updateInfo != null &&
@@ -505,41 +609,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
             updateDialogDismissed = false
             return
         }
-        updatePhase = UpdatePhase.CHECKING
-        updateError = null
-        viewModelScope.launch {
-            val result: Result<UpdateInfo?> = withContext(Dispatchers.IO) {
-                try {
-                    Result.success(UpdateManager.fetchLatest(BuildConfig.VERSION_NAME))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Result.failure(error)
-                }
-            }
-            result.onSuccess { info ->
-                if (info == null) {
-                    updateInfo = null
-                    updatePhase = UpdatePhase.IDLE
-                    if (manual) {
-                        toastMessage = "Xenora Tool sudah versi terbaru (${BuildConfig.VERSION_NAME})."
-                    }
-                } else {
-                    updateInfo = info
-                    updateDialogDismissed = false
-                    updateProgress = 0f
-                    updateDownloadedBytes = 0L
-                    updateTotalBytes = info.sizeBytes
-                    updatePhase = UpdatePhase.AVAILABLE
-                }
-            }.onFailure { error ->
-                // Keep an already offered update instead of dropping it on a network hiccup.
-                updatePhase = if (updateInfo != null) UpdatePhase.AVAILABLE else UpdatePhase.IDLE
-                if (manual) {
-                    toastMessage = "Gagal cek update: ${error.message ?: "jaringan tidak tersedia"}"
-                }
-            }
-        }
+        refreshDeviceStatus(manualCheck = manual)
     }
 
     fun dismissUpdateDialog() {
