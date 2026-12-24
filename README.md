@@ -9,7 +9,7 @@ Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent
 - **Settings** — diagnostik engine, activity record, preferensi pemrosesan, cek update manual, dan info versi.
 - **Proteksi anti-tamper** — APK yang diubah, di-resign dengan kunci lain, atau di-rename (package/applicationId berbeda) akan menolak berjalan dan menampilkan layar “APK ini telah dimodifikasi”. Kode Kotlin/Java diobfuscate dengan R8 (resource shrinking dimatikan agar video `res/raw` tidak terhapus); verifikasi tanda tangan dilakukan di Kotlin dan di native engine Rust (membaca APK Signing Block v2/v3).
 
-Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**; folder **`web/`** akan dipakai untuk admin panel web. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.1.4`.
+Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.1.4`.
 
 ---
 
@@ -73,7 +73,10 @@ apk/engine/               Workspace Rust (native engine)
   third_party/lua-5.3.6/  Source Lua 5.3.6 (MIT) + lua_shim.c
 apk/scripts/build-engine.sh  Cross-compile engine → jniLibs/<abi>/libxenora_engine.so
 .github/workflows/build.yml  CI: test engine → build .so → assembleRelease (signed) → verify → upload APK
-web/                      Nanti: admin panel web
+web/                      Admin panel web (HTML/CSS/JS + Supabase)
+  index.html, styles.css, app.js
+  supabase/schema.sql     Tabel, RLS, dan RPC device_heartbeat
+  README.md               Panduan setup Supabase & menjalankan panel
 ```
 
 - Engine dibangun sebagai **executable PIE** untuk `arm64-v8a` dan `x86_64`, lalu dikemas sebagai `libxenora_engine.so` (`extractNativeLibs=true`, `useLegacyPackaging=true`). Kotlin menjalankannya lewat `ProcessBuilder` dari `applicationInfo.nativeLibraryDir`.
@@ -85,6 +88,10 @@ web/                      Nanti: admin panel web
   - `decompile --out <dir> --source <label>=<folder> [--source …]`
   - `compile --input <dir> --out <dir> --mode pubg|standard [--strip]`
   - `repack --pak <file> --unpacked <dir> --edited <dir> --out <file> --work <dir> [--fast] [--no-verify]`
+
+### Admin panel web (tahap awal)
+
+Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, dan pengumuman. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Integrasi heartbeat di APK akan ditambahkan setelah Project URL dan anon key Supabase tersedia.
 
 ### Aturan pencocokan Repack
 

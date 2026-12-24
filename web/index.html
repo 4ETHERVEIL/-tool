@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050708">
+  <title>Xenora Admin Panel</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">X</div>
+      <div>
+        <div class="brand-name">XENORA</div>
+        <div class="brand-sub">ADMIN PANEL</div>
+      </div>
+    </div>
+    <div class="topbar-actions" id="topbarActions" hidden>
+      <span class="admin-email" id="adminEmail"></span>
+      <button class="btn ghost small" id="logoutBtn" type="button">Keluar</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section id="setupView" class="center-wrap" hidden>
+      <div class="card auth-card">
+        <div class="kicker">KONEKSI BACKEND</div>
+        <h1>Hubungkan Supabase</h1>
+        <p class="muted">Masukkan Project URL dan anon public key dari Supabase. Jangan gunakan service_role key di sini.</p>
+        <form id="setupForm" class="form">
+          <label>
+            Project URL
+            <input id="setupUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off" required>
+          </label>
+          <label>
+            Anon public key
+            <input id="setupKey" type="text" placeholder="eyJhbGciOiJIUzI1NiIs..." autocomplete="off" required>
+          </label>
+          <div class="error" id="setupError" hidden></div>
+          <button class="btn primary full" type="submit">Simpan &amp; Lanjut</button>
+        </form>
+        <div class="hint">
+          Jalankan <code>supabase/schema.sql</code> di Supabase SQL Editor sebelum memakai panel ini.
+        </div>
+      </div>
+    </section>
+
+    <section id="loginView" class="center-wrap" hidden>
+      <div class="card auth-card">
+        <div class="kicker">ADMIN ACCESS</div>
+        <h1>Masuk Admin</h1>
+        <p class="muted">Gunakan akun admin yang sudah dibuat di Supabase Authentication.</p>
+        <form id="loginForm" class="form">
+          <label>
+            Email
+            <input id="loginEmail" type="email" autocomplete="username" required>
+          </label>
+          <label>
+            Password
+            <input id="loginPassword" type="password" autocomplete="current-password" required>
+          </label>
+          <div class="error" id="loginError" hidden></div>
+          <button class="btn primary full" id="loginBtn" type="submit">Masuk</button>
+        </form>
+        <button class="btn ghost small full mt" id="changeConfigBtn" type="button">Ubah koneksi Supabase</button>
+      </div>
+    </section>
+
+    <section id="appView" hidden>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">TOTAL PERANGKAT</span>
+          <strong id="statTotal">0</strong>
+          <span class="stat-note">Terdaftar</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">ONLINE</span>
+          <strong id="statOnline" class="cyan">0</strong>
+          <span class="stat-note">Aktif &lt; 3 menit</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">DIBLOKIR</span>
+          <strong id="statBlocked" class="danger">0</strong>
+          <span class="stat-note">Tidak bisa memakai app</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">PENGUMUMAN AKTIF</span>
+          <strong id="statAnn">0</strong>
+          <span class="stat-note">Tampil di aplikasi</span>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="devices" type="button">Perangkat</button>
+        <button class="tab" data-tab="announcements" type="button">Pengumuman</button>
+      </div>
+
+      <div id="dataError" class="error box-error" hidden></div>
+
+      <section id="devicesSection">
+        <div class="toolbar">
+          <div class="search-wrap">
+            <input id="searchInput" type="search" placeholder="Cari model, versi, device key...">
+          </div>
+          <div class="filter-row" id="filterRow">
+            <button class="chip active" data-filter="all" type="button">Semua</button>
+            <button class="chip" data-filter="online" type="button">Online</button>
+            <button class="chip" data-filter="offline" type="button">Offline</button>
+            <button class="chip" data-filter="blocked" type="button">Diblokir</button>
+          </div>
+          <button class="btn ghost" id="refreshBtn" type="button">Refresh</button>
+        </div>
+        <div id="devicesEmpty" class="empty" hidden>Belum ada perangkat terhubung.</div>
+        <div id="deviceList" class="device-list"></div>
+      </section>
+
+      <section id="announcementsSection" hidden>
+        <div class="two-col">
+          <div class="card">
+            <div class="kicker">KIRIM PENGUMUMAN</div>
+            <h2>Pengumuman Baru</h2>
+            <form id="announcementForm" class="form">
+              <label>
+                Judul
+                <input id="annTitle" maxlength="100" required>
+              </label>
+              <label>
+                Pesan
+                <textarea id="annBody" rows="4" maxlength="1000" required></textarea>
+              </label>
+              <button class="btn primary" type="submit">Tampilkan Pengumuman</button>
+            </form>
+            <div class="hint">
+              Pengumuman aktif terbaru akan muncul di aplikasi Xenora Tool saat pengguna terhubung.
+            </div>
+          </div>
+          <div class="card">
+            <div class="kicker">RIWAYAT</div>
+            <h2>Daftar Pengumuman</h2>
+            <div id="announcementList" class="announcement-list"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal card" role="dialog" aria-modal="true" aria-label="Detail perangkat">
+      <button class="modal-close" id="modalClose" type="button" aria-label="Tutup">&times;</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
