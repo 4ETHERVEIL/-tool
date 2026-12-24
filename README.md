@@ -1,6 +1,6 @@
-# Xenora Tool 1.2.2
+# Xenora Tool 1.2.3
 
-> **Download APK:** build bertanda tangan tersedia sebagai artifact `xenora-tool-1.2.2-release-apk` di tab **Actions** dan sebagai draft release yang bisa dicek dulu. Setelah lolos pengecekan, admin menekan **Rilis Update** di panel web untuk mempublikasikan `xenora-tool-1.2.2-release.apk` di halaman **[Releases](../../releases)**.
+> **Download APK:** build bertanda tangan tersedia sebagai artifact `xenora-tool-1.2.3-release-apk` di tab **Actions** dan sebagai draft release yang bisa dicek dulu. Setelah lolos pengecekan, admin menekan **Rilis Update** di panel web untuk mempublikasikan `xenora-tool-1.2.3-release.apk` di halaman **[Releases](../../releases)**.
 
 Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
 
@@ -10,7 +10,7 @@ Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent
 - **UID & kontrol perangkat** — setiap perangkat punya UID `xnr-XXXXX` (5 digit angka, dihitung dari `ANDROID_ID` sehingga tetap sama setelah clear data/reinstall) yang tampil di pojok kanan atas header dan terdaftar di admin panel. Aplikasi mengirim heartbeat ke Supabase saat dibuka dan tiap 60 detik; admin bisa mem-ban perangkat sementara (otomatis terbuka kembali saat waktu habis) atau permanen, membuka blokir, menyalakan mode maintenance global (layar maintenance tidak dapat dilewati), dan mengirim pengumuman yang tampil sebagai dialog.
 - **Proteksi anti-tamper** — APK yang diubah, di-resign dengan kunci lain, atau di-rename (package/applicationId berbeda) akan menolak berjalan dan menampilkan layar “APK ini telah dimodifikasi”. APK yang terdeteksi juga mengirim laporan tamper ke panel admin berisi UID, model, versi, alasan, package, dan signature untuk ditindaklanjuti lewat tab **Tamper**. Kode Kotlin/Java diobfuscate dengan R8 (resource shrinking dimatikan agar video `res/raw` tidak terhapus); verifikasi tanda tangan dilakukan di Kotlin dan di native engine Rust (membaca APK Signing Block v2/v3).
 
-Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.2.2`. Build CI hanya membuat **draft release**; publikasi ke pengguna dilakukan manual dari panel admin.
+Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.2.3`. Build CI hanya membuat **draft release**; publikasi ke pengguna dilakukan manual dari panel admin.
 
 ---
 
@@ -28,7 +28,7 @@ Fitur pendukung:
 - **Mode maintenance** — admin dapat menyalakan mode maintenance global dari panel web beserta pesan custom. Aplikasi menampilkan layar maintenance yang tidak dapat dilewati dan otomatis kembali normal setelah admin mematikannya; status maintenance di-cache sehingga tetap berlaku saat offline.
 - **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start dan tidak dapat dilewati (ketuk layar diabaikan, Back ditahan) sampai video selesai, lalu otomatis masuk ke aplikasi. Seluruh ikon (launcher, header, welcome dialog) memakai tanda **X** cyan dari ikon aplikasi di atas latar hitam polos (tanpa lingkaran).
 - **Gerbang akses storage** — setelah splash, pengguna wajib mengaktifkan akses storage lewat tombol **Review storage access**; tanpa izin tersebut menu utama tidak bisa dimasuki. Bagian akses storage di Settings sudah dihapus karena izin diaktifkan di awal.
-- **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan daftar fitur rilis saat ini di dalam aplikasi.
+- **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan ringkasan fitur singkat di dalam aplikasi.
 - **Update terkontrol dari admin panel** — build CI membuat draft release beserta artifact APK untuk dicek dulu. APK 1.2.2 ke atas menampilkan dialog update hanya setelah admin menekan **Rilis Update** di tab **Update** panel web; heartbeat mengirim target aktif (versi, URL APK, ukuran, SHA-256, ringkasan maksimal 4 poin). Tombol **Update sekarang** mengunduh APK langsung di dalam aplikasi dengan bilah progres dan verifikasi checksum, lalu membuka pemasang Android setelah selesai. Dialog update tidak dapat ditutup sebelum update dan tidak memiliki tombol Nanti maupun Tutup. Cek manual tersedia di **Settings → Version → Check for update**.
 - Import file lewat document picker Android ke `PAK_ORIGINAL`, `LUA_ORIGINAL`, atau `LUA_UNPACK`.
 - Browser workspace dua panel: shortcut enam folder di kiri, breadcrumb + `Folder: n  File: n  Penyimpanan: …` di kanan.
@@ -134,8 +134,8 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
    - memverifikasi signature APK dengan `apksigner` (DN `CN=XenoraDev` + SHA-256 sertifikat);
    - memverifikasi resource wajib ada di APK (`raw/splash_video`, `raw/studio_video`, `drawable/ic_xenora_x`, dan minimal 2 file `.mp4`);
    - memverifikasi APK yang sama dengan perintah native `verify --apk` (host build);
-   - mengunggah artifact **`xenora-tool-1.2.2-release-apk`** yang berisi `app-release.apk`;
-   - pada push ke `main`/`master` atau `workflow_dispatch`, membuat atau memperbarui **draft** GitHub Release `v1.2.2` dengan asset `xenora-tool-1.2.2-release.apk` dan keterangan rilis ringkas (maksimal 4 poin dari `UPDATE_HIGHLIGHTS` di `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt`). Draft tidak muncul di `/releases/latest`, sehingga pengguna belum menerima dialog update. Jika rilis versi tersebut sudah pernah dipublikasikan, workflow tidak mengubahnya — naikkan `versionName` untuk build berikutnya. Publikasi ke pengguna hanya dilakukan lewat tombol **Rilis Update** di tab **Update** panel admin.
+   - mengunggah artifact **`xenora-tool-1.2.3-release-apk`** yang berisi `app-release.apk`;
+   - pada push ke `main`/`master` atau `workflow_dispatch`, membuat atau memperbarui **draft** GitHub Release `v1.2.3` dengan asset `xenora-tool-1.2.3-release.apk` dan keterangan rilis ringkas (maksimal 4 poin dari `UPDATE_HIGHLIGHTS` di `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt`). Draft tidak muncul di `/releases/latest`, sehingga pengguna belum menerima dialog update. Jika rilis versi tersebut sudah pernah dipublikasikan, workflow tidak mengubahnya — naikkan `versionName` untuk build berikutnya. Publikasi ke pengguna hanya dilakukan lewat tombol **Rilis Update** di tab **Update** panel admin.
 5. Unduh artifact atau draft release dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64 untuk mengecek build. Setelah lolos pengecekan, buka panel admin → tab **Update** → **Rilis Update**. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
 > Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`apk/scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.
@@ -173,7 +173,7 @@ Unit test JVM: `(cd apk && ./gradlew testDebugUnitTest)`.
 - **Link Owner / Community** — edit `apk/app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
 - **Daftar fitur About & ringkasan update** — edit `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES` untuk About, `UPDATE_HIGHLIGHTS` untuk ringkasan dialog update dan keterangan rilis yang singkat, maksimal 4 poin).
 - **Nama aplikasi** — `apk/app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
-- **Versi** — `versionName = "1.2.2"` di `apk/app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
+- **Versi** — `versionName = "1.2.3"` di `apk/app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `apk/app/build.gradle.kts` dan `namespace`.
 
 ---

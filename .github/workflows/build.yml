@@ -157,7 +157,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: xenora-tool-1.2.2-release-apk
+          name: xenora-tool-1.2.3-release-apk
           path: apk/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
