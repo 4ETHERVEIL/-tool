@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.xenora.tool.core.MainTab
 import com.xenora.tool.core.UpdatePhase
 import com.xenora.tool.ui.components.AboutDialog
+import com.xenora.tool.ui.components.AnnouncementDialog
 import com.xenora.tool.ui.components.XenoraBottomBar
 import com.xenora.tool.ui.components.XenoraHeader
 import com.xenora.tool.ui.components.OptionsDialog
@@ -163,12 +164,12 @@ fun XenoraApp(
         WelcomeDialog(onDismiss = viewModel::dismissWelcome)
     }
     val updateInfo = viewModel.updateInfo
-    if (!viewModel.showWelcome && !showAbout && !viewModel.showOptionsSheet &&
+    val updateDialogVisible = !viewModel.showWelcome && !showAbout && !viewModel.showOptionsSheet &&
         updateInfo != null &&
         !viewModel.updateDialogDismissed &&
         viewModel.updatePhase != UpdatePhase.IDLE &&
         viewModel.updatePhase != UpdatePhase.CHECKING
-    ) {
+    if (updateDialogVisible) {
         UpdateDialog(viewModel = viewModel)
     }
     if (viewModel.showOptionsSheet) {
@@ -176,5 +177,15 @@ fun XenoraApp(
     }
     if (showAbout) {
         AboutDialog(onDismiss = { showAbout = false })
+    }
+    val announcement = viewModel.announcement
+    if (!viewModel.deviceBlocked && announcement != null &&
+        !viewModel.showWelcome && !showAbout && !viewModel.showOptionsSheet &&
+        !updateDialogVisible
+    ) {
+        AnnouncementDialog(
+            announcement = announcement,
+            onDismiss = viewModel::dismissAnnouncement,
+        )
     }
 }

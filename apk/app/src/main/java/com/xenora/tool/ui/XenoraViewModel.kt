@@ -16,6 +16,11 @@ import androidx.lifecycle.viewModelScope
 import com.xenora.tool.BuildConfig
 import com.xenora.tool.core.ActivityEntry
 import com.xenora.tool.core.ActivityLogStore
+import com.xenora.tool.core.DeviceAnnouncement
+import com.xenora.tool.core.DeviceControl
+import com.xenora.tool.core.DeviceHeartbeat
+import com.xenora.tool.core.DeviceIdentity
+import com.xenora.tool.core.DeviceStateStore
 import com.xenora.tool.core.DirEntry
 import com.xenora.tool.core.DirListing
 import com.xenora.tool.core.EngineEvent
@@ -61,6 +66,14 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     private val engine = EngineRunner(application)
     private val repo = WorkspaceRepository(application)
     private val cacheDir: File = application.cacheDir
+    private val deviceStateStore = DeviceStateStore(application)
+
+    // Device control / UID
+    val deviceUid: String = DeviceIdentity.uid(application)
+    var deviceBlocked by mutableStateOf(deviceStateStore.isBlocked())
+        private set
+    var announcement by mutableStateOf<DeviceAnnouncement?>(null)
+        private set
 
     // Navigation
     var activeTab by mutableStateOf(MainTab.STUDIO)
@@ -139,6 +152,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     private var lastLuaTask = TaskType.DECOMPILE
     private var updateJob: Job? = null
     private var updateJobId = 0
+    private var heartbeatJob: Job? = null
     private var installResumeArmed = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val updateApkFile: File
@@ -150,6 +164,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         refreshEngine()
         showWelcome = !prefs.welcomeSeen
         checkForUpdate()
+        refreshDeviceStatus()
     }
 
     // ---------------------------------------------------------------------
@@ -412,6 +427,51 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshAll() {
         refreshStorageAndWorkspace()
         refreshEngine()
+    }
+
+    // ---------------------------------------------------------------------
+    // Device control (Supabase heartbeat)
+    // ---------------------------------------------------------------------
+
+    /** Pings the backend; network failures keep the last cached blocked state. */
+    fun refreshDeviceStatus() {
+        if (heartbeatJob?.isActive == true) return
+        heartbeatJob = viewModelScope.launch {
+            val result: Result<DeviceHeartbeat> = withContext(Dispatchers.IO) {
+                try {
+                    Result.success(DeviceControl.heartbeat(deviceUid))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+            result.onSuccess { applyHeartbeat(it) }
+        }
+    }
+
+    private fun applyHeartbeat(heartbeat: DeviceHeartbeat) {
+        val wasBlocked = deviceBlocked
+        deviceBlocked = heartbeat.blocked
+        deviceStateStore.setBlocked(heartbeat.blocked)
+        if (heartbeat.blocked) {
+            announcement = null
+            if (!wasBlocked && taskState.phase == TaskPhase.RUNNING) cancelTask()
+            return
+        }
+        val latest = heartbeat.announcement
+        if (latest == null) {
+            announcement = null
+        } else if (latest.id != deviceStateStore.seenAnnouncementId()) {
+            announcement = latest
+        } else if (announcement?.id == latest.id) {
+            announcement = null
+        }
+    }
+
+    fun dismissAnnouncement() {
+        announcement?.let { deviceStateStore.markAnnouncementSeen(it.id) }
+        announcement = null
     }
 
     // ---------------------------------------------------------------------

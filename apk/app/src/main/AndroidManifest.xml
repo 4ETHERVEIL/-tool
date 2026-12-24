@@ -14,8 +14,9 @@
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
 
-    <!-- INTERNET is used only to check the latest GitHub release and download
-         the update APK in-app. File processing stays entirely on-device. -->
+    <!-- INTERNET is used to check the latest GitHub release, download the
+         update APK in-app, and send device heartbeat/control requests to the
+         Xenora admin backend. File processing stays entirely on-device. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the app hand a downloaded update APK to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

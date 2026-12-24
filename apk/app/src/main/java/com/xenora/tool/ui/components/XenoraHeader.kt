@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,6 +99,31 @@ fun XenoraHeader(viewModel: XenoraViewModel) {
                     Spacer(Modifier.width(8.dp))
                     VersionBadge(BuildConfig.VERSION_NAME)
                 }
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "UID",
+                    color = XenoraColors.TextTertiary,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.2.sp,
+                )
+                Spacer(Modifier.height(3.dp))
+                val uidShape = RoundedCornerShape(9.dp)
+                Text(
+                    text = viewModel.deviceUid,
+                    color = XenoraColors.CyanSoft,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(uidShape)
+                        .background(XenoraColors.SurfaceRaised)
+                        .border(1.dp, XenoraColors.Border, uidShape)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                )
             }
         }
 

@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,13 +25,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.xenora.tool.core.AppIntegrity
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
+import com.xenora.tool.ui.screens.DeviceBlockedScreen
 import com.xenora.tool.ui.screens.SplashVideoScreen
 import com.xenora.tool.ui.screens.StorageAccessScreen
 import com.xenora.tool.ui.screens.TamperDetectedScreen
 import com.xenora.tool.ui.theme.XenoraTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -43,16 +47,23 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         val trusted = AppIntegrity.isTrusted(applicationContext)
+        // Only touch the ViewModel when the APK is trusted; accessing it starts
+        // the first device heartbeat during the splash video.
+        val trustedViewModel: XenoraViewModel? = if (trusted) viewModel else null
         setContent {
             XenoraTheme {
-                if (!trusted) {
+                val vm = trustedViewModel
+                if (!trusted || vm == null) {
                     TamperDetectedScreen(onClose = { finish() })
                 } else {
                     var showSplash by rememberSaveable { mutableStateOf(true) }
                     if (showSplash) {
                         SplashVideoScreen(onFinished = { showSplash = false })
                     } else {
-                        XenoraRoot(viewModel = viewModel)
+                        XenoraRoot(
+                            viewModel = vm,
+                            onCloseApp = { finish() },
+                        )
                     }
                 }
             }
@@ -61,7 +72,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun XenoraRoot(viewModel: XenoraViewModel) {
+private fun XenoraRoot(
+    viewModel: XenoraViewModel,
+    onCloseApp: () -> Unit,
+) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -90,10 +104,26 @@ private fun XenoraRoot(viewModel: XenoraViewModel) {
         }
     }
 
-    if (!viewModel.storageGranted) {
-        StorageAccessScreen(viewModel = viewModel, onRequestStorage = requestStorage)
-    } else {
-        XenoraMainContent(viewModel = viewModel)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshDeviceStatus()
+                delay(60_000L)
+            }
+        }
+    }
+
+    when {
+        viewModel.deviceBlocked -> DeviceBlockedScreen(
+            uid = viewModel.deviceUid,
+            onClose = onCloseApp,
+        )
+        !viewModel.storageGranted -> StorageAccessScreen(
+            viewModel = viewModel,
+            onRequestStorage = requestStorage,
+        )
+        else -> XenoraMainContent(viewModel = viewModel)
     }
 }
 

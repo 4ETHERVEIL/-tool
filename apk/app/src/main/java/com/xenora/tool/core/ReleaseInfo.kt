@@ -7,8 +7,9 @@ package com.xenora.tool.core
  */
 object ReleaseInfo {
     val UPDATE_HIGHLIGHTS: List<String> = listOf(
-        "Tombol Nanti pada dialog update sudah dihapus",
-        "Pesan peringatan aplikasi tidak resmi diperbarui",
+        "UID perangkat xnr-XXXXX tampil di header dan panel admin",
+        "Kontrol perangkat: heartbeat ke server, blokir/buka blokir, dan pengumuman",
+        "Layar blokir tidak dapat dilewati sampai admin membuka blokir",
         "Proteksi anti-tamper dan obfuscation R8 tetap aktif",
     )
 
@@ -28,6 +29,8 @@ object ReleaseInfo {
         "Update otomatis: cek versi terbaru saat buka aplikasi, unduh APK di dalam aplikasi dengan progres, lalu buka pemasang Android",
         "Proteksi anti-tamper: verifikasi tanda tangan APK saat runtime (Kotlin + native Rust) dan obfuscation R8; APK yang diubah, di-resign, atau di-rename tidak bisa dijalankan",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
-        "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk cek update dan unduh APK",
+        "UID perangkat xnr-XXXXX (5 digit, stabil setelah reinstall/clear data) tampil di pojok kanan atas header dan terdaftar di panel admin",
+        "Kontrol perangkat lewat server: heartbeat otomatis, blokir/buka blokir, dan dialog pengumuman dari admin",
+        "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk cek update, unduh APK, dan heartbeat kontrol perangkat",
     )
 }

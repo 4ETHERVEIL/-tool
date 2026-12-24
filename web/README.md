@@ -5,7 +5,7 @@ Admin panel web tahap awal untuk mengontrol perangkat Xenora Tool yang terhubung
 Fitur:
 - Login admin memakai Supabase Auth (email + password).
 - Dashboard statistik: total perangkat, online, diblokir, pengumuman aktif.
-- Daftar perangkat: model HP, versi Android, versi app, device key, terakhir aktif.
+- Daftar perangkat: model HP, versi Android, versi app, UID (`xnr-XXXXX`), terakhir aktif.
 - Blokir / buka blokir perangkat.
 - Catatan admin per perangkat.
 - Kirim / nonaktifkan / hapus pengumuman yang akan tampil di aplikasi.
@@ -48,7 +48,7 @@ Catatan: jika repo dijadikan **private**, GitHub Pages pada repo private memerlu
 
 ## 3. Menghubungkan ke APK Xenora Tool
 
-Project URL (`https://fiitspyqsmsxdxoexacv.supabase.co`) dan anon public key tersedia di `web/config.js`. Tahap berikutnya: APK akan memanggil RPC `device_heartbeat` setiap aplikasi dibuka dan secara berkala.
+Project URL (`https://fiitspyqsmsxdxoexacv.supabase.co`) dan anon public key tersedia di `web/config.js`. APK versi 1.2.0 ke atas memanggil RPC `device_heartbeat` saat aplikasi dibuka/resume dan setiap 60 detik selama aplikasi di depan.
 
 ```http
 POST {SUPABASE_URL}/rest/v1/rpc/device_heartbeat
@@ -57,7 +57,7 @@ Authorization: Bearer {ANON_KEY}
 Content-Type: application/json
 
 {
-  "p_device_key": "<install-id-acak>",
+  "p_device_key": "xnr-48291",
   "p_device_model": "Infinix X669C",
   "p_android_version": "12",
   "p_app_version": "1.2.0"
@@ -81,8 +81,9 @@ Response:
 ```
 
 - `status = "blocked"` → aplikasi menampilkan layar diblokir dan tidak bisa dipakai sampai admin membuka blokir.
-- `announcement` tidak null → aplikasi menampilkan pengumuman terbaru.
-- `device_key` adalah UUID acak yang dibuat sekali dan disimpan lokal di aplikasi (bukan IMEI/Android ID).
+- `announcement` tidak null → aplikasi menampilkan pengumuman terbaru sekali per pengumuman.
+- `device_key` berisi UID perangkat `xnr-XXXXX` (5 digit angka) yang dihitung deterministik dari `ANDROID_ID` (SHA-256 mod 100000). UID tetap sama setelah clear data/uninstall/reinstall selama signing key aplikasi sama dan perangkat tidak di-factory reset; UID ditampilkan di pojok kanan atas header aplikasi.
+- Karena 5 digit hanya punya 100.000 kombinasi, dua perangkat secara teori bisa mendapat UID yang sama.
 
 ## Keamanan
 

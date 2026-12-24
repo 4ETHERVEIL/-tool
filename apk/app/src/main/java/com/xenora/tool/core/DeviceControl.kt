@@ -1,0 +1,110 @@
+package com.xenora.tool.core
+
+import android.os.Build
+import com.xenora.tool.BuildConfig
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class DeviceAnnouncement(
+    val id: String,
+    val title: String,
+    val body: String,
+    val createdAt: String?,
+)
+
+data class DeviceHeartbeat(
+    val blocked: Boolean,
+    val blockedAt: String?,
+    val announcement: DeviceAnnouncement?,
+)
+
+/**
+ * Talks to the Xenora Supabase backend. Uses the public anon key with the
+ * `device_heartbeat` RPC; admin tables stay protected by RLS.
+ */
+object DeviceControl {
+    private const val SUPABASE_URL = "https://fiitspyqsmsxdxoexacv.supabase.co"
+    private const val SUPABASE_ANON_KEY =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+            "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpaXRzcHlxc21zeGR4b2V4YWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNTE4MjEsImV4cCI6MjExMzYyNzgyMX0." +
+            "-8W0RRdeh3--feVMZO6yFXlhnd-jT7K36C3UaM0Hczw"
+    private const val HEARTBEAT_RPC = "$SUPABASE_URL/rest/v1/rpc/device_heartbeat"
+    private const val CONNECT_TIMEOUT_MS = 8_000
+    private const val READ_TIMEOUT_MS = 8_000
+    private const val USER_AGENT = "XenoraTool"
+
+    @Throws(IOException::class)
+    fun heartbeat(uid: String): DeviceHeartbeat {
+        val payload = JSONObject().apply {
+            put("p_device_key", uid)
+            put("p_device_model", Build.MODEL.trim())
+            put("p_android_version", Build.VERSION.RELEASE.trim())
+            put("p_app_version", BuildConfig.VERSION_NAME)
+        }
+        val connection = (URL(HEARTBEAT_RPC).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            doOutput = true
+            useCaches = false
+            setRequestProperty("apikey", SUPABASE_ANON_KEY)
+            setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "$USER_AGENT/${BuildConfig.VERSION_NAME}")
+        }
+        try {
+            connection.outputStream.use { output ->
+                output.write(payload.toString().toByteArray(Charsets.UTF_8))
+            }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val errorText = connection.errorStream
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    .orEmpty()
+                val suffix = if (errorText.isBlank()) "" else ": ${errorText.take(160)}"
+                throw IOException("Server kontrol HTTP $code$suffix")
+            }
+            val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = JSONObject(raw)
+            val status = json.optString("status", "active")
+            val blocked = status.equals("blocked", ignoreCase = true)
+            val blockedAt = if (json.isNull("blocked_at")) {
+                null
+            } else {
+                json.optString("blocked_at")
+                    .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+            }
+            val announcement = json.optJSONObject("announcement")?.let { obj ->
+                val id = obj.optString("id").trim()
+                val title = obj.optString("title").trim()
+                val body = obj.optString("body").trim()
+                if (id.isBlank() || (title.isBlank() && body.isBlank())) {
+                    null
+                } else {
+                    val createdAt = if (obj.isNull("created_at")) {
+                        null
+                    } else {
+                        obj.optString("created_at").takeIf { it.isNotBlank() }
+                    }
+                    DeviceAnnouncement(
+                        id = id,
+                        title = title.ifBlank { "Pengumuman" },
+                        body = body,
+                        createdAt = createdAt,
+                    )
+                }
+            }
+            return DeviceHeartbeat(
+                blocked = blocked,
+                blockedAt = blockedAt,
+                announcement = announcement,
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+}

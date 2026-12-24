@@ -330,7 +330,7 @@
           <span class="detail-value">${blocked ? '<span class="badge blocked">Diblokir</span>' : (isOnline(device) ? '<span class="badge online">Online</span>' : '<span class="badge offline">Offline</span>')}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">Device key</span>
+          <span class="detail-label">UID</span>
           <span class="detail-value mono">${escapeHtml(device.device_key || '-')}</span>
         </div>
         <div class="detail-row">
