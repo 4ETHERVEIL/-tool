@@ -10,9 +10,10 @@ Fitur:
 - Tiga preset durasi ban sementara yang bisa diatur di tab **Tamper** (default 1 jam, 1 hari, 7 hari).
 - Catatan admin per perangkat resmi.
 - Kirim / nonaktifkan / hapus pengumuman yang akan tampil di aplikasi.
-- Tab **Tamper**: daftar permanen **UID Crack** dari APK yang dimodifikasi/di-resign/di-rename (model, versi, alasan, package, signer, jumlah laporan jika masih ada), tombol ban cepat sesuai preset atau ban permanen, buka blokir, hapus detail laporan (UID crack tetap terdaftar), jadikan resmi, dan hapus UID crack. Tab menampilkan badge jumlah UID crack.
+- Tab **Tamper**: daftar permanen **UID Crack** dari APK yang dimodifikasi/di-resign/di-rename (model, versi, alasan, package, signer, jumlah laporan jika masih ada) beserta **riwayat laporan** per UID yang bisa dibuka, tombol ban cepat sesuai preset atau ban permanen, buka blokir, hapus detail laporan & riwayat (UID crack tetap terdaftar), jadikan resmi, dan hapus UID crack. Tersedia juga form **Tambah UID Crack** manual (model/catatan opsional, bisa sekaligus ban sementara/permanen). Tab menampilkan badge jumlah UID crack.
 - Tab **Maintenance**: mode maintenance global dengan toggle aktif/nonaktif + pesan maintenance yang tampil di semua perangkat (perangkat yang diblokir tetap melihat layar blokir). Tab menampilkan badge **Aktif** saat maintenance menyala.
 - Tab **Update**: daftar rilis APK (draft & sudah terbit) dari Edge Function, tombol **Rilis Update** untuk mempublikasikan rilis dan mengaktifkan dialog update di APK 1.2.2+, serta tombol **Matikan Update** untuk menonaktifkan target update. Tab menampilkan badge **Aktif** saat target update menyala.
+- Tab **Log**: audit log 100 aktivitas admin terbaru (ban/unban, laporan tamper, tambah UID crack, pengumuman, maintenance, update, catatan) beserta waktu, target, detail, dan email admin.
 
 ## 1. Siapkan Supabase
 
@@ -127,9 +128,12 @@ Content-Type: application/json
 }
 ```
 
-- Laporan disimpan di tabel `tamper_reports` (satu baris per UID, `report_count` bertambah untuk laporan berikutnya). RPC juga membuat/memperbarui baris di `devices` dengan `is_tampered = true` dan `tamper_marked_at`, sehingga UID crack langsung terpisah dari perangkat resmi di panel.
-- **Pemisahan UID resmi dan crack:** tab **Perangkat** serta statistik hanya menampilkan `devices` dengan `is_tampered = false` (heartbeat resmi). Tab **Tamper** menampilkan semua `is_tampered = true` dan semua UID di `tamper_reports`; walaupun detail laporan dihapus, UID crack tetap tersimpan. Aksi yang tersedia: ban cepat/permanen, buka blokir, **Hapus laporan** (hanya menghapus detail `tamper_reports`), **Jadikan resmi** (menghapus tanda crack + laporan), dan **Hapus UID crack** (menghapus baris crack + laporan).
-- Migrasi otomatis di `schema.sql` menandai `devices` lama yang sudah punya laporan tamper sebagai crack.
+- Laporan disimpan di tabel `tamper_reports` (ringkasan terbaru, satu baris per UID, `report_count` bertambah untuk laporan yang diterima) dan `tamper_events` (riwayat setiap laporan: waktu, model, versi, alasan, package, signer). RPC juga membuat/memperbarui baris di `devices` dengan `is_tampered = true` dan `tamper_marked_at`, sehingga UID crack langsung terpisah dari perangkat resmi di panel.
+- **Validasi & rate limit:** RPC menolak UID yang bukan format `xnr-XXXXX`, alasan kosong/terlalu pendek, package tidak valid, dan signer yang bukan hash SHA-256 64 hex (signer kosong tetap diizinkan). Laporan untuk UID yang sama dibatasi maksimal satu per 30 detik; laporan berlebih mengembalikan `200` dengan `throttled: true` tanpa menambah `report_count` maupun riwayat.
+- **Pemisahan UID resmi dan crack:** tab **Perangkat** serta statistik hanya menampilkan `devices` dengan `is_tampered = false` (heartbeat resmi). Tab **Tamper** menampilkan semua `is_tampered = true`, semua UID di `tamper_reports`, dan semua UID di `tamper_events`; walaupun detail laporan dihapus, UID crack tetap tersimpan. Aksi yang tersedia: ban cepat/permanen, buka blokir, **Hapus laporan** (menghapus `tamper_reports` + `tamper_events`), **Jadikan resmi** (menghapus tanda crack + laporan + riwayat), dan **Hapus UID crack** (menghapus baris crack + laporan + riwayat).
+- **Tambah UID Crack manual:** form di tab **Tamper** menerima UID `xnr-XXXXX`, model dan catatan opsional, serta pilihan tindakan awal (tandai saja, ban sementara sesuai preset, atau ban permanen). Jika UID sudah terdaftar sebagai perangkat resmi, panel meminta konfirmasi sebelum memindahkannya ke daftar crack.
+- **Audit log:** aksi admin dari panel dicatat ke tabel `admin_audit_log` dan ditampilkan di tab **Log** (100 aktivitas terbaru).
+- Migrasi otomatis di `schema.sql` menandai `devices` lama yang sudah punya laporan tamper sebagai crack dan mengisi `tamper_events` dari ringkasan lama bila belum ada.
 - Admin bisa memilih tiga durasi ban sementara yang tersimpan di tabel `ban_settings` (dalam menit), atau **Ban Permanen**. Masa ban sementara disimpan di `devices.blocked_until`; setelah lewat, heartbeat otomatis membuka perangkat.
 - Batasan: pelaku crack yang mem-patch total pengecekan tamper bisa memblokir atau memalsukan laporan. Ban bekerja berdasarkan UID yang dikirim; pada Android 8+, APK yang di-resign dengan kunci lain biasanya menghasilkan UID berbeda dari APK resmi sehingga UID crack terpisah dari UID resmi.
 
@@ -151,6 +155,6 @@ Tab **Update** memakai Edge Function `xenora-release` di [`../supabase/functions
 - RLS aktif: hanya user `authenticated` (admin) yang bisa membaca/mengubah tabel lewat panel.
 - Role `anon` tidak punya akses langsung ke tabel; hanya boleh menjalankan RPC `device_heartbeat` dan `device_tamper_report`.
 - Tabel `app_update` hanya bisa diakses role `authenticated`; target update dikirim ke APK lewat RPC `device_heartbeat`.
-- Tabel `tamper_reports` dan `ban_settings` hanya bisa diakses role `authenticated`; laporan tamper masuk lewat RPC `device_tamper_report` yang memvalidasi format UID.
+- Tabel `tamper_reports`, `tamper_events`, `ban_settings`, dan `admin_audit_log` hanya bisa diakses role `authenticated`; laporan tamper masuk lewat RPC `device_tamper_report` yang memvalidasi format UID/alasan/package/signer dan menerapkan rate limit 30 detik per UID.
 - Edge Function `xenora-release` memverifikasi JWT admin dan menyimpan token GitHub hanya di secret Supabase (tidak pernah masuk repo atau APK).
 - Nonaktifkan signup publik supaya hanya akun admin yang dibuat manual yang bisa login.

@@ -108,6 +108,7 @@
           Update
           <span class="tab-badge update" id="updateTabBadge" hidden>Aktif</span>
         </button>
+        <button class="tab" data-tab="audit" type="button">Log</button>
       </div>
 
       <div id="dataError" class="error box-error" hidden></div>
@@ -182,6 +183,51 @@
             </form>
             <div class="hint">
               Ban sementara otomatis berakhir saat waktunya habis; perangkat bisa membuka aplikasi kembali pada pengecekan status berikutnya. Ban permanen tetap berlaku sampai admin menekan <strong>Buka blokir</strong>.
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="maintenance-head">
+              <div>
+                <div class="kicker">TAMBAH MANUAL</div>
+                <h2>Tambah UID Crack</h2>
+                <p class="muted">Masukkan UID untuk ditandai crack tanpa menunggu laporan APK. UID dipisahkan dari perangkat resmi dan bisa langsung di-ban.</p>
+              </div>
+            </div>
+            <form id="manualCrackForm" class="form">
+              <div class="manual-crack-grid">
+                <label>
+                  UID
+                  <input id="manualCrackUid" type="text" placeholder="xnr-12345" pattern="xnr-[0-9]{5}" maxlength="9" autocomplete="off" required>
+                </label>
+                <label>
+                  Model / nama perangkat (opsional)
+                  <input id="manualCrackModel" type="text" maxlength="120" placeholder="Infinix X669C" autocomplete="off">
+                </label>
+              </div>
+              <div class="manual-crack-grid">
+                <label>
+                  Catatan admin (opsional)
+                  <input id="manualCrackNote" type="text" maxlength="300" placeholder="Contoh: ketahuan dari perangkat lain" autocomplete="off">
+                </label>
+                <label>
+                  Tindakan awal
+                  <select id="manualCrackBan">
+                    <option value="none">Tandai crack saja</option>
+                    <option value="preset1">Tandai + Ban sementara 1</option>
+                    <option value="preset2">Tandai + Ban sementara 2</option>
+                    <option value="preset3">Tandai + Ban sementara 3</option>
+                    <option value="permanent">Tandai + Ban permanen</option>
+                  </select>
+                </label>
+              </div>
+              <div class="maintenance-actions">
+                <span class="muted">Format UID: <code>xnr-XXXXX</code> (5 digit angka).</span>
+                <button class="btn danger" type="submit">Tambah UID Crack</button>
+              </div>
+            </form>
+            <div class="hint">
+              Jika UID sudah terdaftar sebagai perangkat resmi, panel akan meminta konfirmasi sebelum memindahkannya ke daftar UID crack.
             </div>
           </section>
 
@@ -289,6 +335,22 @@
             </div>
             <div id="updateError" class="error box-error" hidden></div>
             <div id="releaseList" class="release-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="auditSection" hidden>
+        <div class="audit-wrap">
+          <section class="card">
+            <div class="update-list-head">
+              <div>
+                <div class="kicker">AUDIT LOG</div>
+                <h2>Aktivitas Admin</h2>
+                <p class="muted">Catatan aksi admin terbaru: ban/unban, laporan tamper, pengumuman, maintenance, dan update aplikasi.</p>
+              </div>
+              <button class="btn ghost small" id="auditRefreshBtn" type="button">Refresh</button>
+            </div>
+            <div id="auditList" class="audit-list"></div>
           </section>
         </div>
       </section>

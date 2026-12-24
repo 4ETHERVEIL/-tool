@@ -98,8 +98,28 @@ create table if not exists public.tamper_reports (
 create index if not exists tamper_reports_last_reported_idx
   on public.tamper_reports (last_reported_at desc);
 
+-- Riwayat setiap laporan tamper yang diterima (rate limit 30 detik per UID).
+-- Ringkasan terbaru tetap di tamper_reports; tabel ini menyimpan jejak lengkap.
+create table if not exists public.tamper_events (
+  id uuid primary key default gen_random_uuid(),
+  device_key text not null,
+  device_model text not null default '',
+  android_version text not null default '',
+  app_version text not null default '',
+  reason text not null default '',
+  reported_package text not null default '',
+  reported_signer text not null default '',
+  reported_at timestamptz not null default now()
+);
+
+create index if not exists tamper_events_device_reported_idx
+  on public.tamper_events (device_key, reported_at desc);
+create index if not exists tamper_events_reported_idx
+  on public.tamper_events (reported_at desc);
+
 -- Migrasi data lama: UID yang punya laporan tamper ditandai crack agar
--- terpisah dari daftar perangkat resmi di panel.
+-- terpisah dari daftar perangkat resmi di panel, dan ringkasan laporan lama
+-- diisi ke riwayat bila belum ada.
 update public.devices d
    set is_tampered = true,
        tamper_marked_at = coalesce(d.tamper_marked_at, now())
@@ -107,6 +127,30 @@ update public.devices d
    and exists (
      select 1 from public.tamper_reports tr where tr.device_key = d.device_key
    );
+
+insert into public.tamper_events (
+  device_key,
+  device_model,
+  android_version,
+  app_version,
+  reason,
+  reported_package,
+  reported_signer,
+  reported_at
+)
+select
+  tr.device_key,
+  tr.device_model,
+  tr.android_version,
+  tr.app_version,
+  tr.reason,
+  tr.reported_package,
+  tr.reported_signer,
+  tr.last_reported_at
+from public.tamper_reports tr
+where not exists (
+  select 1 from public.tamper_events e where e.device_key = tr.device_key
+);
 
 -- Tiga preset durasi ban sementara (dalam menit). Ban permanen tidak
 -- memakai batas waktu (devices.blocked_until = null).
@@ -130,6 +174,20 @@ insert into public.ban_settings (
 values (1, 60, 1440, 10080)
 on conflict (id) do nothing;
 
+-- Log aktivitas admin di panel (ban/unban, laporan tamper, pengumuman, dll).
+create table if not exists public.admin_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid,
+  actor_email text not null default '',
+  action text not null,
+  target_key text not null default '',
+  detail text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists admin_audit_log_created_idx
+  on public.admin_audit_log (created_at desc);
+
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- Admin panel memakai akun Supabase Auth (authenticated). Pastikan signup
@@ -143,21 +201,27 @@ alter table public.announcements enable row level security;
 alter table public.app_status enable row level security;
 alter table public.app_update enable row level security;
 alter table public.tamper_reports enable row level security;
+alter table public.tamper_events enable row level security;
 alter table public.ban_settings enable row level security;
+alter table public.admin_audit_log enable row level security;
 
 revoke all on table public.devices from anon;
 revoke all on table public.announcements from anon;
 revoke all on table public.app_status from anon;
 revoke all on table public.app_update from anon;
 revoke all on table public.tamper_reports from anon;
+revoke all on table public.tamper_events from anon;
 revoke all on table public.ban_settings from anon;
+revoke all on table public.admin_audit_log from anon;
 
 grant select, insert, update, delete on table public.devices to authenticated;
 grant select, insert, update, delete on table public.announcements to authenticated;
 grant select, insert, update, delete on table public.app_status to authenticated;
 grant select, insert, update, delete on table public.app_update to authenticated;
 grant select, insert, update, delete on table public.tamper_reports to authenticated;
+grant select, insert, update, delete on table public.tamper_events to authenticated;
 grant select, insert, update, delete on table public.ban_settings to authenticated;
+grant select, insert, update, delete on table public.admin_audit_log to authenticated;
 
 drop policy if exists "admins manage devices" on public.devices;
 create policy "admins manage devices"
@@ -199,9 +263,25 @@ create policy "admins manage tamper reports"
   using (true)
   with check (true);
 
+drop policy if exists "admins manage tamper events" on public.tamper_events;
+create policy "admins manage tamper events"
+  on public.tamper_events
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
 drop policy if exists "admins manage ban settings" on public.ban_settings;
 create policy "admins manage ban settings"
   on public.ban_settings
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "admins manage audit log" on public.admin_audit_log;
+create policy "admins manage audit log"
+  on public.admin_audit_log
   for all
   to authenticated
   using (true)
@@ -341,7 +421,9 @@ grant execute on function public.device_heartbeat(text, text, text, text) to ano
 --   "p_reported_package": "...",
 --   "p_reported_signer": "..."
 -- }
--- Menyimpan/memperbarui laporan per UID dan menandai baris perangkat sebagai
+-- Memvalidasi format UID/alasan/package/signer, membatasi laporan menjadi
+-- satu per UID setiap 30 detik, menyimpan riwayat di tamper_events,
+-- memperbarui ringkasan tamper_reports, dan menandai baris perangkat sebagai
 -- UID crack (is_tampered = true) agar terpisah dari perangkat resmi di panel.
 -- Penanda crack tetap tersimpan walaupun detail laporan tamper dihapus admin.
 -- ---------------------------------------------------------------------------
@@ -362,12 +444,54 @@ set search_path = public, pg_temp
 as $$
 declare
   v_key text;
+  v_model text;
+  v_android text;
+  v_app text;
+  v_reason text;
+  v_package text;
+  v_signer text;
+  v_last_report timestamptz;
+  v_retry_after integer;
 begin
-  if p_device_key is null or length(trim(p_device_key)) < 8 then
+  if p_device_key is null or trim(p_device_key) !~ '^xnr-[0-9]{5}$' then
     raise exception 'device_key tidak valid';
   end if;
 
-  v_key := left(trim(p_device_key), 128);
+  v_key := trim(p_device_key);
+  v_model := left(trim(coalesce(p_device_model, '')), 120);
+  v_android := left(trim(coalesce(p_android_version, '')), 60);
+  v_app := left(trim(coalesce(p_app_version, '')), 40);
+  v_reason := left(trim(regexp_replace(coalesce(p_reason, ''), '[[:cntrl:]]+', ' ', 'g')), 240);
+  v_package := left(trim(coalesce(p_reported_package, '')), 160);
+  v_signer := lower(left(trim(coalesce(p_reported_signer, '')), 128));
+
+  if length(v_reason) < 4 then
+    raise exception 'alasan laporan tidak valid';
+  end if;
+  if v_package !~ '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$' then
+    raise exception 'package laporan tidak valid';
+  end if;
+  if v_signer <> '' and v_signer !~ '^[0-9a-f]{64}$' then
+    raise exception 'signer laporan tidak valid';
+  end if;
+
+  select max(e.reported_at)
+    into v_last_report
+    from public.tamper_events e
+   where e.device_key = v_key;
+
+  if v_last_report is not null and v_last_report > now() - interval '30 seconds' then
+    v_retry_after := greatest(
+      1,
+      ceil(extract(epoch from (v_last_report + interval '30 seconds' - now())))::integer
+    );
+    return jsonb_build_object(
+      'ok', true,
+      'throttled', true,
+      'retry_after_seconds', v_retry_after,
+      'server_time', now()
+    );
+  end if;
 
   insert into public.devices (
     device_key,
@@ -380,9 +504,9 @@ begin
   )
   values (
     v_key,
-    left(coalesce(p_device_model, ''), 120),
-    left(coalesce(p_android_version, ''), 60),
-    left(coalesce(p_app_version, ''), 40),
+    v_model,
+    v_android,
+    v_app,
     now(),
     true,
     now()
@@ -409,12 +533,12 @@ begin
   )
   values (
     v_key,
-    left(coalesce(p_device_model, ''), 120),
-    left(coalesce(p_android_version, ''), 60),
-    left(coalesce(p_app_version, ''), 40),
-    left(coalesce(p_reason, ''), 240),
-    left(coalesce(p_reported_package, ''), 160),
-    left(coalesce(p_reported_signer, ''), 128),
+    v_model,
+    v_android,
+    v_app,
+    v_reason,
+    v_package,
+    v_signer,
     1,
     now(),
     now()
@@ -429,7 +553,28 @@ begin
         report_count = least(public.tamper_reports.report_count + 1, 1000000),
         last_reported_at = now();
 
-  return jsonb_build_object('ok', true, 'server_time', now());
+  insert into public.tamper_events (
+    device_key,
+    device_model,
+    android_version,
+    app_version,
+    reason,
+    reported_package,
+    reported_signer,
+    reported_at
+  )
+  values (
+    v_key,
+    v_model,
+    v_android,
+    v_app,
+    v_reason,
+    v_package,
+    v_signer,
+    now()
+  );
+
+  return jsonb_build_object('ok', true, 'throttled', false, 'server_time', now());
 end;
 $$;
 

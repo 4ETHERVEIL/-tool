@@ -28,8 +28,11 @@
   let currentUser = null;
   let devices = [];
   let tamperReports = [];
+  let tamperEvents = [];
+  let auditLogs = [];
   let banSettings = { ...EMPTY_BAN_SETTINGS };
   let banSettingsDirty = false;
+  let manualCrackOptionsKey = '';
   let banTarget = null;
   let announcements = [];
   let appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
@@ -93,6 +96,44 @@
     toastTimer = setTimeout(() => {
       el.hidden = true;
     }, 3200);
+  }
+
+  const AUDIT_ACTION_LABELS = Object.freeze({
+    ban: 'Ban perangkat',
+    unban: 'Buka blokir',
+    hapus_laporan_tamper: 'Hapus laporan tamper',
+    hapus_uid_crack: 'Hapus UID crack',
+    jadikan_resmi: 'Jadikan perangkat resmi',
+    tambah_uid_crack: 'Tambah UID crack manual',
+    simpan_durasi_ban: 'Ubah durasi ban',
+    simpan_catatan: 'Simpan catatan perangkat',
+    buat_pengumuman: 'Buat pengumuman',
+    ubah_pengumuman: 'Ubah status pengumuman',
+    hapus_pengumuman: 'Hapus pengumuman',
+    maintenance: 'Ubah mode maintenance',
+    publish_update: 'Rilis/aktifkan update',
+    matikan_update: 'Matikan update',
+  });
+
+  function auditActionLabel(action) {
+    const key = String(action || '').trim();
+    return AUDIT_ACTION_LABELS[key] || key || 'Aksi admin';
+  }
+
+  async function logAudit(action, targetKey = '', detail = '') {
+    if (!db) return;
+    try {
+      const { error } = await db.from('admin_audit_log').insert({
+        actor_id: currentUser?.id || null,
+        actor_email: currentUser?.email || '',
+        action: String(action || 'aksi').slice(0, 80),
+        target_key: String(targetKey || '').slice(0, 128),
+        detail: String(detail || '').slice(0, 500),
+      });
+      if (error) console.warn('Audit log gagal disimpan:', error.message || error);
+    } catch (error) {
+      console.warn('Audit log gagal disimpan:', error);
+    }
   }
 
   function loadBakedConfig() {
@@ -274,6 +315,9 @@
     tamperReports.forEach((report) => {
       if (report && report.device_key) keys.add(report.device_key);
     });
+    tamperEvents.forEach((event) => {
+      if (event && event.device_key) keys.add(event.device_key);
+    });
     return keys;
   }
 
@@ -285,13 +329,27 @@
   function crackEntries() {
     const reportByKey = new Map(tamperReports.map((report) => [report.device_key, report]));
     const deviceByKey = new Map(devices.map((device) => [device.device_key, device]));
+    const eventsByKey = new Map();
+    tamperEvents.forEach((event) => {
+      const key = String(event?.device_key || '');
+      if (!key) return;
+      if (!eventsByKey.has(key)) eventsByKey.set(key, []);
+      eventsByKey.get(key).push(event);
+    });
+    eventsByKey.forEach((items) => {
+      items.sort((a, b) => (new Date(b.reported_at).getTime() || 0) - (new Date(a.reported_at).getTime() || 0));
+    });
     const entries = [];
     crackKeys().forEach((key) => {
-      entries.push({ device: deviceByKey.get(key) || null, report: reportByKey.get(key) || null });
+      entries.push({
+        device: deviceByKey.get(key) || null,
+        report: reportByKey.get(key) || null,
+        events: eventsByKey.get(key) || [],
+      });
     });
     entries.sort((a, b) => {
-      const aRaw = a.report?.last_reported_at || a.device?.last_seen || a.device?.tamper_marked_at || 0;
-      const bRaw = b.report?.last_reported_at || b.device?.last_seen || b.device?.tamper_marked_at || 0;
+      const aRaw = a.report?.last_reported_at || a.events[0]?.reported_at || a.device?.last_seen || a.device?.tamper_marked_at || 0;
+      const bRaw = b.report?.last_reported_at || b.events[0]?.reported_at || b.device?.last_seen || b.device?.tamper_marked_at || 0;
       return (new Date(bRaw).getTime() || 0) - (new Date(aRaw).getTime() || 0);
     });
     return entries;
@@ -601,8 +659,25 @@
       : 'Lengkapi durasi ban 1–3 dengan angka yang valid.';
   }
 
+  function renderManualCrackBanOptions() {
+    const select = $('manualCrackBan');
+    if (!select) return;
+    const presets = banPresets();
+    const key = presets.join(',');
+    if (manualCrackOptionsKey === key) return;
+    const current = select.value || 'none';
+    select.innerHTML = `
+      <option value="none">Tandai crack saja</option>
+      ${presets.map((minutes, index) => `<option value="preset${index + 1}">Tandai + Ban ${escapeHtml(formatDurationMinutes(minutes))}</option>`).join('')}
+      <option value="permanent">Tandai + Ban permanen</option>
+    `;
+    if ([...select.options].some((option) => option.value === current)) select.value = current;
+    manualCrackOptionsKey = key;
+  }
+
   function renderTamper() {
     renderBanSettingsControls();
+    renderManualCrackBanOptions();
     const entries = crackEntries();
     const badge = $('tamperTabBadge');
     if (badge) {
@@ -623,39 +698,67 @@
     if (empty) hide(empty);
     const presets = banPresets();
     list.innerHTML = entries
-      .map(({ device, report }) => {
-        const key = String(report?.device_key || device?.device_key || '');
+      .map(({ device, report, events }) => {
+        const key = String(report?.device_key || events[0]?.device_key || device?.device_key || '');
         if (!key) return '';
+        const latestEvent = events[0] || null;
+        const reference = report || latestEvent;
         const blocked = effectiveBlocked(device);
-        const model = escapeHtml(report?.device_model || device?.device_model || 'Perangkat Android');
-        const android = escapeHtml(report?.android_version || device?.android_version || '-');
-        const appVersion = escapeHtml(report?.app_version || device?.app_version || '-');
+        const model = escapeHtml(reference?.device_model || device?.device_model || 'Perangkat Android');
+        const android = escapeHtml(reference?.android_version || device?.android_version || '-');
+        const appVersion = escapeHtml(reference?.app_version || device?.app_version || '-');
         const statusBadge = blocked
           ? `<span class="badge blocked">${device.blocked_until ? `Ban sementara · s/d ${escapeHtml(formatDate(device.blocked_until))}` : 'Diblokir permanen'}</span>`
           : '<span class="badge warning">Crack · belum diblokir</span>';
         const presetButtons = presets
           .map((minutes) => `<button class="btn danger small" type="button" data-tamper-action="ban" data-minutes="${minutes}" data-key="${escapeHtml(key)}">Ban ${escapeHtml(formatDurationMinutes(minutes))}</button>`)
           .join('');
-        const count = report ? Math.max(1, Number(report.report_count) || 1) : 0;
-        const detailBlock = report
+        const count = report ? Math.max(1, Number(report.report_count) || 1) : events.length;
+        const reportLabel = count ? `${escapeHtml(count)}x laporan` : 'ditambahkan manual';
+        const firstReported = report?.first_reported_at;
+        const lastReported = report?.last_reported_at || latestEvent?.reported_at;
+        const detailBlock = reference
           ? `
-            <div class="tamper-reason"><strong>Alasan:</strong> ${escapeHtml(report.reason || 'APK tidak resmi')}</div>
+            <div class="tamper-reason"><strong>Alasan:</strong> ${escapeHtml(reference.reason || 'APK tidak resmi')}</div>
             <div class="tamper-tech">
-              <span>Package: ${escapeHtml(report.reported_package || '-')}</span>
-              <span>Signer: ${escapeHtml(report.reported_signer || 'tidak terbaca')}</span>
+              <span>Package: ${escapeHtml(reference.reported_package || '-')}</span>
+              <span>Signer: ${escapeHtml(reference.reported_signer || 'tidak terbaca')}</span>
             </div>
             <div class="tamper-time">
-              Laporan terakhir ${escapeHtml(formatDate(report.last_reported_at))}
-              ${report.first_reported_at && report.first_reported_at !== report.last_reported_at ? ` · pertama ${escapeHtml(formatDate(report.first_reported_at))}` : ''}
+              Laporan terakhir ${escapeHtml(formatDate(lastReported))}
+              ${firstReported && firstReported !== lastReported ? ` · pertama ${escapeHtml(formatDate(firstReported))}` : ''}
             </div>
           `
           : `
-            <div class="tamper-reason"><strong>Status:</strong> UID crack ditandai dari laporan tamper. Detail laporan sudah dihapus, UID crack tetap tersimpan di daftar ini.</div>
+            <div class="tamper-reason"><strong>Status:</strong> UID crack ditandai manual oleh admin atau berasal dari laporan tamper yang detailnya sudah dihapus. UID crack tetap tersimpan di daftar ini.</div>
             <div class="tamper-time">
               Ditandai crack ${escapeHtml(formatDate(device?.tamper_marked_at || device?.first_seen))}
               ${device?.last_seen ? ` · terakhir terlihat ${escapeHtml(formatDate(device.last_seen))}` : ''}
             </div>
           `;
+        const noteHtml = device?.note
+          ? `<div class="tamper-note"><strong>Catatan admin:</strong> ${escapeHtml(device.note)}</div>`
+          : '';
+        const historyHtml = events.length
+          ? `
+            <details class="tamper-history">
+              <summary>Riwayat laporan (${escapeHtml(events.length)})</summary>
+              <div class="tamper-history-list">
+                ${events.slice(0, 20).map((event) => `
+                  <div class="tamper-history-item">
+                    <div class="tamper-history-head">
+                      <span>${escapeHtml(formatDate(event.reported_at))}</span>
+                      <span>App ${escapeHtml(event.app_version || '-')} · Android ${escapeHtml(event.android_version || '-')}</span>
+                    </div>
+                    <div class="tamper-history-reason">${escapeHtml(event.reason || 'APK tidak resmi')}</div>
+                    <div class="tamper-history-tech">Package ${escapeHtml(event.reported_package || '-')} · Signer ${escapeHtml(event.reported_signer || 'tidak terbaca')}</div>
+                  </div>
+                `).join('')}
+                ${events.length > 20 ? `<div class="tamper-history-more">Menampilkan 20 laporan terbaru dari ${escapeHtml(events.length)}.</div>` : ''}
+              </div>
+            </details>
+          `
+          : '';
         return `
           <article class="tamper-card${blocked ? ' blocked' : ''}">
             <div class="tamper-head">
@@ -663,12 +766,14 @@
                 <div class="tamper-title">${model}</div>
                 <div class="tamper-uid">UID Crack · ${escapeHtml(key)}</div>
                 <div class="tamper-meta">
-                  Android ${android} · App ${appVersion}${report ? ` · ${escapeHtml(count)}x laporan` : ' · laporan dihapus'}
+                  Android ${android} · App ${appVersion} · ${reportLabel}
                 </div>
               </div>
               ${statusBadge}
             </div>
             ${detailBlock}
+            ${noteHtml}
+            ${historyHtml}
             <div class="tamper-foot">
               <div class="tamper-actions">
                 ${presetButtons}
@@ -676,7 +781,7 @@
                 ${blocked ? `<button class="btn success small" type="button" data-tamper-action="unban" data-key="${escapeHtml(key)}">Buka blokir</button>` : ''}
               </div>
               <div class="tamper-foot-actions">
-                ${report ? `<button class="btn ghost small" type="button" data-tamper-action="delete-report" data-key="${escapeHtml(key)}">Hapus laporan</button>` : ''}
+                ${(report || events.length > 0) ? `<button class="btn ghost small" type="button" data-tamper-action="delete-report" data-key="${escapeHtml(key)}">Hapus laporan</button>` : ''}
                 <button class="btn ghost small" type="button" data-tamper-action="mark-official" data-key="${escapeHtml(key)}">Jadikan resmi</button>
                 <button class="btn ghost small" type="button" data-tamper-action="delete-crack" data-key="${escapeHtml(key)}">Hapus UID crack</button>
               </div>
@@ -692,8 +797,9 @@
       if (!key) return;
       const device = devices.find((item) => item.device_key === key) || null;
       const report = tamperReports.find((item) => item.device_key === key) || null;
+      const events = tamperEvents.filter((item) => item.device_key === key);
       if (action === 'delete-report') {
-        button.addEventListener('click', () => deleteTamperReport(report));
+        button.addEventListener('click', () => deleteTamperReport(key));
         return;
       }
       if (action === 'delete-crack') {
@@ -712,16 +818,45 @@
         button.addEventListener('click', () => {
           const rawMinutes = button.getAttribute('data-minutes');
           const minutes = rawMinutes === '' ? null : Number(rawMinutes);
+          const latestEvent = events[0] || null;
           applyBan({
             device_key: key,
-            device_model: report?.device_model || device?.device_model || '',
-            android_version: report?.android_version || device?.android_version || '',
-            app_version: report?.app_version || device?.app_version || '',
+            device_model: report?.device_model || latestEvent?.device_model || device?.device_model || '',
+            android_version: report?.android_version || latestEvent?.android_version || device?.android_version || '',
+            app_version: report?.app_version || latestEvent?.app_version || device?.app_version || '',
             is_tampered: true,
           }, minutes, 'Laporan tamper');
         });
       }
     });
+  }
+
+  function renderAudit() {
+    const list = $('auditList');
+    if (!list) return;
+    if (auditLogs.length === 0) {
+      list.innerHTML = '<div class="empty">Belum ada aktivitas admin tercatat.</div>';
+      return;
+    }
+    list.innerHTML = auditLogs
+      .map((log) => {
+        const target = String(log.target_key || '').trim();
+        const detail = String(log.detail || '').trim();
+        return `
+          <article class="audit-item">
+            <div class="audit-head">
+              <div class="audit-action">${escapeHtml(auditActionLabel(log.action))}</div>
+              <span class="audit-time">${escapeHtml(formatDate(log.created_at))}</span>
+            </div>
+            <div class="audit-meta">
+              ${target ? `<span class="audit-target">${escapeHtml(target)}</span>` : ''}
+              <span>${escapeHtml(log.actor_email || 'admin')}</span>
+            </div>
+            ${detail ? `<div class="audit-detail">${escapeHtml(detail)}</div>` : ''}
+          </article>
+        `;
+      })
+      .join('');
   }
 
   function renderAll() {
@@ -731,6 +866,7 @@
     renderAnnouncements();
     renderMaintenance();
     renderUpdate();
+    renderAudit();
   }
 
   function openDeviceModal(device) {
@@ -884,23 +1020,38 @@
   async function refreshData({ silent = false } = {}) {
     if (!db) return;
     try {
-      const [deviceResult, announcementResult, statusResult, updateResult, tamperResult, banSettingsResult] = await Promise.all([
+      const [
+        deviceResult,
+        announcementResult,
+        statusResult,
+        updateResult,
+        tamperResult,
+        tamperEventsResult,
+        banSettingsResult,
+        auditResult,
+      ] = await Promise.all([
         db.from('devices').select('*').order('last_seen', { ascending: false }),
         db.from('announcements').select('*').order('created_at', { ascending: false }),
         db.from('app_status').select('*').eq('id', 1).maybeSingle(),
         db.from('app_update').select('*').eq('id', 1).maybeSingle(),
         db.from('tamper_reports').select('*').order('last_reported_at', { ascending: false }),
+        db.from('tamper_events').select('*').order('reported_at', { ascending: false }).limit(500),
         db.from('ban_settings').select('*').eq('id', 1).maybeSingle(),
+        db.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(100),
       ]);
       if (deviceResult.error) throw deviceResult.error;
       if (announcementResult.error) throw announcementResult.error;
       if (statusResult.error) throw statusResult.error;
       if (updateResult.error) throw updateResult.error;
       if (tamperResult.error) throw tamperResult.error;
+      if (tamperEventsResult.error) throw tamperEventsResult.error;
       if (banSettingsResult.error) throw banSettingsResult.error;
+      if (auditResult.error) throw auditResult.error;
       devices = Array.isArray(deviceResult.data) ? deviceResult.data : [];
       announcements = Array.isArray(announcementResult.data) ? announcementResult.data : [];
       tamperReports = Array.isArray(tamperResult.data) ? tamperResult.data : [];
+      tamperEvents = Array.isArray(tamperEventsResult.data) ? tamperEventsResult.data : [];
+      auditLogs = Array.isArray(auditResult.data) ? auditResult.data : [];
       banSettings = banSettingsResult.data
         ? { ...EMPTY_BAN_SETTINGS, ...banSettingsResult.data }
         : { ...EMPTY_BAN_SETTINGS };
@@ -970,7 +1121,9 @@
     renderUpdate();
     try {
       const data = await invokeReleaseFunction({ action: 'publish', tag });
-      toast(`Update ${data?.update?.version || tag} dirilis ke pengguna.`);
+      const version = data?.update?.version || tag.replace(/^v/i, '');
+      await logAudit('publish_update', tag, `Versi ${version} diaktifkan untuk pengguna`);
+      toast(`Update ${version} dirilis ke pengguna.`);
       await loadReleases({ silent: true });
       await refreshData({ silent: true });
     } catch (error) {
@@ -1001,6 +1154,7 @@
         toast(message, true);
         return;
       }
+      await logAudit('matikan_update', appUpdate.tag || appUpdate.version || '', 'Update dinonaktifkan untuk pengguna');
       toast('Update dinonaktifkan untuk pengguna.');
       await refreshData({ silent: true });
     } catch (error) {
@@ -1041,6 +1195,7 @@
         return;
       }
       maintenanceDirty = false;
+      await logAudit('maintenance', active ? 'aktif' : 'nonaktif', message);
       toast(active ? 'Mode maintenance diaktifkan.' : 'Mode maintenance dinonaktifkan.');
       await refreshData({ silent: true });
     } finally {
@@ -1076,6 +1231,7 @@
         toast(friendlyDataError(error), true);
         return false;
       }
+      await logAudit('ban', target.device_key, `${permanent ? 'Permanen' : durationLabel} · ${reasonLabel || 'Ban admin'}`);
       toast(permanent ? 'Perangkat diban permanen.' : `Perangkat diban selama ${durationLabel}.`);
       closeBanModal();
       await refreshData({ silent: true });
@@ -1102,6 +1258,7 @@
         toast(friendlyDataError(error), true);
         return false;
       }
+      await logAudit('unban', deviceKey, 'Blokir perangkat dibuka');
       toast('Blokir perangkat dibuka.');
       closeBanModal();
       await refreshData({ silent: true });
@@ -1112,17 +1269,19 @@
     }
   }
 
-  async function deleteTamperReport(report) {
-    if (!db || !report || !report.id) return;
-    const ok = window.confirm(`Hapus detail laporan tamper untuk UID ${report.device_key}? UID crack tetap tersimpan di tab Tamper.`);
+  async function deleteTamperReport(deviceKey) {
+    if (!db || !deviceKey) return;
+    const ok = window.confirm(`Hapus detail laporan & riwayat tamper untuk UID ${deviceKey}? UID crack tetap tersimpan di tab Tamper.`);
     if (!ok) return;
     try {
-      const { error } = await db.from('tamper_reports').delete().eq('id', report.id);
-      if (error) {
-        toast(friendlyDataError(error), true);
-        return;
-      }
-      toast('Laporan tamper dihapus. UID crack tetap terdaftar.');
+      const [reportResult, eventResult] = await Promise.all([
+        db.from('tamper_reports').delete().eq('device_key', deviceKey),
+        db.from('tamper_events').delete().eq('device_key', deviceKey),
+      ]);
+      if (reportResult.error) throw reportResult.error;
+      if (eventResult.error) throw eventResult.error;
+      await logAudit('hapus_laporan_tamper', deviceKey, 'Detail laporan & riwayat dihapus; UID crack tetap');
+      toast('Laporan dan riwayat tamper dihapus. UID crack tetap terdaftar.');
       await refreshData({ silent: true });
     } catch (error) {
       toast(friendlyDataError(error), true);
@@ -1131,15 +1290,18 @@
 
   async function deleteCrackUid(deviceKey) {
     if (!db || !deviceKey) return;
-    const ok = window.confirm(`Hapus UID crack ${deviceKey}? Detail laporan tamper dan status ban untuk UID ini ikut dihapus permanen.`);
+    const ok = window.confirm(`Hapus UID crack ${deviceKey}? Detail laporan, riwayat tamper, dan status ban untuk UID ini ikut dihapus permanen.`);
     if (!ok) return;
     try {
-      const [reportResult, deviceResult] = await Promise.all([
+      const [reportResult, eventResult, deviceResult] = await Promise.all([
         db.from('tamper_reports').delete().eq('device_key', deviceKey),
+        db.from('tamper_events').delete().eq('device_key', deviceKey),
         db.from('devices').delete().eq('device_key', deviceKey).eq('is_tampered', true),
       ]);
       if (reportResult.error) throw reportResult.error;
+      if (eventResult.error) throw eventResult.error;
       if (deviceResult.error) throw deviceResult.error;
+      await logAudit('hapus_uid_crack', deviceKey, 'UID crack, laporan, riwayat, dan status ban dihapus');
       toast('UID crack dihapus.');
       await refreshData({ silent: true });
     } catch (error) {
@@ -1149,22 +1311,99 @@
 
   async function markCrackAsOfficial(deviceKey) {
     if (!db || !deviceKey) return;
-    const ok = window.confirm(`Jadikan UID ${deviceKey} sebagai perangkat resmi? Tanda crack dan laporan tamper untuk UID ini dihapus.`);
+    const ok = window.confirm(`Jadikan UID ${deviceKey} sebagai perangkat resmi? Tanda crack, laporan, dan riwayat tamper untuk UID ini dihapus.`);
     if (!ok) return;
     try {
-      const [reportResult, deviceResult] = await Promise.all([
+      const [reportResult, eventResult, deviceResult] = await Promise.all([
         db.from('tamper_reports').delete().eq('device_key', deviceKey),
+        db.from('tamper_events').delete().eq('device_key', deviceKey),
         db.from('devices')
           .update({ is_tampered: false, tamper_marked_at: null })
           .eq('device_key', deviceKey)
           .eq('is_tampered', true),
       ]);
       if (reportResult.error) throw reportResult.error;
+      if (eventResult.error) throw eventResult.error;
       if (deviceResult.error) throw deviceResult.error;
+      await logAudit('jadikan_resmi', deviceKey, 'Tanda crack, laporan, dan riwayat dihapus');
       toast('UID dipindahkan ke perangkat resmi.');
       await refreshData({ silent: true });
     } catch (error) {
       toast(friendlyDataError(error), true);
+    }
+  }
+
+  async function handleManualCrackSubmit(event) {
+    event.preventDefault();
+    if (!db) return;
+    const form = event.target;
+    const uidInput = $('manualCrackUid');
+    const key = String(uidInput?.value || '').trim().toLowerCase();
+    if (!/^xnr-\d{5}$/.test(key)) {
+      toast('UID harus berformat xnr-XXXXX (5 digit angka).', true);
+      return;
+    }
+    const model = String($('manualCrackModel')?.value || '').trim().slice(0, 120);
+    const note = String($('manualCrackNote')?.value || '').trim().slice(0, 300);
+    const choice = $('manualCrackBan')?.value || 'none';
+    const existing = devices.find((device) => device.device_key === key) || null;
+    const alreadyCrack = isCrackDevice(existing)
+      || tamperReports.some((report) => report.device_key === key)
+      || tamperEvents.some((event) => event.device_key === key);
+    if (existing && !alreadyCrack) {
+      const ok = window.confirm(`UID ${key} sudah terdaftar sebagai perangkat resmi. Tetap pindahkan ke daftar UID crack?`);
+      if (!ok) return;
+    }
+    let banMinutes = null;
+    let banMode = 'none';
+    if (choice === 'permanent') {
+      banMode = 'permanent';
+    } else if (/^preset[1-3]$/.test(choice)) {
+      banMode = choice;
+      banMinutes = banPresets()[Number(choice.slice(6)) - 1];
+    }
+    const now = Date.now();
+    const payload = {
+      device_key: key,
+      device_model: model || existing?.device_model || '',
+      android_version: existing?.android_version || '',
+      app_version: existing?.app_version || '',
+      note: note || existing?.note || '',
+      is_tampered: true,
+      tamper_marked_at: existing?.tamper_marked_at || new Date(now).toISOString(),
+    };
+    if (banMode !== 'none') {
+      payload.status = 'blocked';
+      payload.blocked_at = new Date(now).toISOString();
+      payload.blocked_until = banMode === 'permanent' ? null : new Date(now + banMinutes * 60000).toISOString();
+      payload.blocked_reason = 'Ban manual admin';
+    } else if (!existing) {
+      payload.status = 'active';
+      payload.blocked_at = null;
+      payload.blocked_until = null;
+      payload.blocked_reason = '';
+    }
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    try {
+      const { error } = await db.from('devices').upsert(payload, { onConflict: 'device_key' });
+      if (error) {
+        toast(friendlyDataError(error), true);
+        return;
+      }
+      let detail = model ? `Model ${model}` : 'UID ditandai crack manual';
+      if (banMode === 'permanent') detail += ' · Ban permanen';
+      else if (banMode !== 'none') detail += ` · Ban ${formatDurationMinutes(banMinutes)}`;
+      await logAudit('tambah_uid_crack', key, detail);
+      toast(banMode === 'none'
+        ? `UID crack ${key} ditambahkan.`
+        : `UID crack ${key} ditambahkan dan di-ban.`);
+      form.reset();
+      await refreshData({ silent: true });
+    } catch (error) {
+      toast(friendlyDataError(error), true);
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
@@ -1200,6 +1439,7 @@
         duration_2_minutes: values[1],
         duration_3_minutes: values[2],
       };
+      await logAudit('simpan_durasi_ban', 'ban_settings', values.map(formatDurationMinutes).join(' · '));
       renderBanSettingsControls(true);
       toast('Durasi ban disimpan.');
       await refreshData({ silent: true });
@@ -1212,11 +1452,13 @@
 
   async function updateDeviceNote(id, note) {
     if (!db || !id) return;
+    const target = devices.find((d) => d.id === id) || null;
     const { error } = await db.from('devices').update({ note }).eq('id', id);
     if (error) {
       toast(friendlyDataError(error), true);
       return;
     }
+    await logAudit('simpan_catatan', target?.device_key || '', note ? note.slice(0, 120) : 'Catatan dikosongkan');
     toast('Catatan disimpan.');
     await refreshData({ silent: true });
     const updated = devices.find((d) => d.id === id);
@@ -1233,6 +1475,7 @@
       toast(friendlyDataError(error), true);
       return;
     }
+    await logAudit('ubah_pengumuman', announcement.title || announcement.id, announcement.active ? 'Dinonaktifkan' : 'Diaktifkan');
     toast(announcement.active ? 'Pengumuman dinonaktifkan.' : 'Pengumuman diaktifkan.');
     await refreshData({ silent: true });
   }
@@ -1246,6 +1489,7 @@
       toast(friendlyDataError(error), true);
       return;
     }
+    await logAudit('hapus_pengumuman', announcement.title || announcement.id, 'Pengumuman dihapus');
     toast('Pengumuman dihapus.');
     await refreshData({ silent: true });
   }
@@ -1275,11 +1519,17 @@
 
   function resetTamperState() {
     tamperReports = [];
+    tamperEvents = [];
     banSettings = { ...EMPTY_BAN_SETTINGS };
     banSettingsDirty = false;
+    manualCrackOptionsKey = '';
     banTarget = null;
     hide($('banBackdrop'));
     showError($('tamperError'), '');
+  }
+
+  function resetAuditState() {
+    auditLogs = [];
   }
 
   function showSetup(prefill = null) {
@@ -1291,6 +1541,7 @@
     maintenanceDirty = false;
     resetUpdateState();
     resetTamperState();
+    resetAuditState();
     setView('setupView');
     showError($('setupError'), '');
     const config = prefill || loadConfig();
@@ -1305,6 +1556,7 @@
     maintenanceDirty = false;
     resetUpdateState();
     resetTamperState();
+    resetAuditState();
     setView('loginView');
     showError($('loginError'), '');
     $('loginPassword').value = '';
@@ -1314,6 +1566,7 @@
     currentUser = user;
     resetUpdateState();
     resetTamperState();
+    resetAuditState();
     setView('appView');
     $('adminEmail').textContent = user?.email || 'admin';
     switchTab(activeTab);
@@ -1387,7 +1640,7 @@
   }
 
   function switchTab(tab) {
-    activeTab = ['devices', 'tamper', 'announcements', 'maintenance', 'update'].includes(tab) ? tab : 'devices';
+    activeTab = ['devices', 'tamper', 'announcements', 'maintenance', 'update', 'audit'].includes(tab) ? tab : 'devices';
     document.querySelectorAll('.tab').forEach((button) => {
       button.classList.toggle('active', button.getAttribute('data-tab') === activeTab);
     });
@@ -1396,6 +1649,7 @@
     hide($('announcementsSection'));
     hide($('maintenanceSection'));
     hide($('updateSection'));
+    hide($('auditSection'));
     if (activeTab === 'tamper') {
       show($('tamperSection'));
       renderTamper();
@@ -1406,6 +1660,9 @@
     } else if (activeTab === 'update') {
       show($('updateSection'));
       if (!releasesLoaded && !releasesLoading) loadReleases({ silent: true });
+    } else if (activeTab === 'audit') {
+      show($('auditSection'));
+      renderAudit();
     } else {
       show($('devicesSection'));
     }
@@ -1442,7 +1699,9 @@
     $('disableUpdateBtn').addEventListener('click', handleDisableUpdate);
 
     $('tamperRefreshBtn').addEventListener('click', () => refreshData());
+    $('manualCrackForm').addEventListener('submit', handleManualCrackSubmit);
     $('banSettingsForm').addEventListener('submit', handleBanSettingsSubmit);
+    $('auditRefreshBtn').addEventListener('click', () => refreshData());
     [1, 2, 3].forEach((slot) => {
       const valueEl = $(`banDuration${slot}Value`);
       const unitEl = $(`banDuration${slot}Unit`);
@@ -1480,6 +1739,7 @@
           toast(friendlyDataError(error), true);
           return;
         }
+        await logAudit('buat_pengumuman', title, body.slice(0, 160));
         $('annTitle').value = '';
         $('annBody').value = '';
         toast('Pengumuman ditampilkan.');
