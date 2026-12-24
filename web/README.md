@@ -23,13 +23,15 @@ Fitur:
 
 ## 2. Jalankan admin panel
 
+Project URL dan anon public key sudah diisi di `web/config.js` untuk project Supabase Xenora Tool, jadi panel bisa langsung dipakai tanpa mengisi konfigurasi lagi — cukup login dengan akun admin. Jika ingin memakai project Supabase lain, klik **Ubah koneksi Supabase** di halaman login atau ubah `web/config.js`.
+
 Dari root repo:
 
 ```bash
 python3 -m http.server 8080 --directory web
 ```
 
-Buka `http://localhost:8080`, masukkan **Project URL** + **anon public key**, lalu login dengan akun admin yang sudah dibuat.
+Buka `http://localhost:8080`, lalu login dengan akun admin yang sudah dibuat.
 
 Untuk hosting, folder `web/` bisa langsung di-deploy sebagai situs statis (GitHub Pages, Netlify, Cloudflare Pages, Vercel, atau hosting statis lain). Tidak butuh build step.
 
@@ -46,7 +48,7 @@ Catatan: jika repo dijadikan **private**, GitHub Pages pada repo private memerlu
 
 ## 3. Menghubungkan ke APK Xenora Tool
 
-Tahap berikutnya: APK akan memanggil RPC `device_heartbeat` setiap aplikasi dibuka dan secara berkala.
+Project URL (`https://fiitspyqsmsxdxoexacv.supabase.co`) dan anon public key tersedia di `web/config.js`. Tahap berikutnya: APK akan memanggil RPC `device_heartbeat` setiap aplikasi dibuka dan secara berkala.
 
 ```http
 POST {SUPABASE_URL}/rest/v1/rpc/device_heartbeat

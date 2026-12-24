@@ -66,17 +66,29 @@
     }, 3200);
   }
 
+  function loadBakedConfig() {
+    const baked = window.XENORA_SUPABASE;
+    if (!baked || typeof baked.url !== 'string' || typeof baked.anonKey !== 'string') return null;
+    if (!baked.url || !baked.anonKey) return null;
+    return {
+      url: normalizeUrl(baked.url),
+      key: baked.anonKey.trim(),
+    };
+  }
+
   function loadConfig() {
     try {
       const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed.url !== 'string' || typeof parsed.key !== 'string') return null;
-      if (!parsed.url || !parsed.key) return null;
-      return parsed;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.url === 'string' && typeof parsed.key === 'string' && parsed.url && parsed.key) {
+          return parsed;
+        }
+      }
     } catch (_) {
-      return null;
+      // ignore storage errors
     }
+    return loadBakedConfig();
   }
 
   function saveConfig(config) {

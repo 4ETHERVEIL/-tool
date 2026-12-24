@@ -92,7 +92,7 @@ web/                      Admin panel web (HTML/CSS/JS + Supabase)
 
 ### Admin panel web (tahap awal)
 
-Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, dan pengumuman. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. Integrasi heartbeat di APK akan ditambahkan setelah Project URL dan anon key Supabase tersedia.
+Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, dan pengumuman. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel sudah terhubung ke project Supabase Xenora Tool (`web/config.js`, hanya berisi URL + anon public key) dan di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. Integrasi heartbeat di APK akan ditambahkan pada tahap berikutnya.
 
 ### Aturan pencocokan Repack
 
