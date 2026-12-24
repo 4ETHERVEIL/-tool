@@ -201,6 +201,7 @@ jobs:
             if [ "$RELEASE_DRAFT" = "true" ]; then
               gh release upload "$TAG" "$ASSET" --clobber
               gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
+                -f tag_name="${TAG}" \
                 -f name="Xenora Tool ${VERSION}" \
                 -F body=@"$RUNNER_TEMP/release-notes.md" \
                 -f target_commitish="${GITHUB_SHA}" \
