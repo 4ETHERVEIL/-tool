@@ -5,6 +5,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import java.security.MessageDigest
 
+data class TamperDiagnosis(
+    val reason: String,
+    val packageName: String,
+    val signerSha256: String?,
+)
+
 /**
  * Runtime tamper protection. Xenora Tool only runs when it keeps its official
  * package name and is signed with the Xenora release certificate. Editing,
@@ -27,10 +33,28 @@ object AppIntegrity {
         return trusted
     }
 
-    fun verify(context: Context): Boolean {
-        if (context.packageName != EXPECTED_PACKAGE) return false
-        val actual = signerSha256(context) ?: return false
-        return constantTimeEquals(actual, EXPECTED_SIGNER_SHA256)
+    fun verify(context: Context): Boolean = diagnose(context) == null
+
+    /** Returns tamper details for reporting to the admin panel, or null if trusted. */
+    fun diagnose(context: Context): TamperDiagnosis? {
+        val packageName = context.packageName
+        val signer = signerSha256(context)
+        val reasons = buildList {
+            if (packageName != EXPECTED_PACKAGE) {
+                add("Package name tidak resmi")
+            }
+            if (signer == null) {
+                add("Sertifikat APK tidak dapat dibaca")
+            } else if (!constantTimeEquals(signer, EXPECTED_SIGNER_SHA256)) {
+                add("Signature APK tidak cocok dengan sertifikat resmi")
+            }
+        }
+        if (reasons.isEmpty()) return null
+        return TamperDiagnosis(
+            reason = reasons.joinToString("; "),
+            packageName = packageName,
+            signerSha256 = signer,
+        )
     }
 
     @Suppress("DEPRECATION")

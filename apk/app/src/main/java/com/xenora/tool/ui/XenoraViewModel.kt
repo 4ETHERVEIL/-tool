@@ -59,6 +59,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
+import java.time.OffsetDateTime
 
 class XenoraViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -71,7 +73,11 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
 
     // Device control / UID
     val deviceUid: String = DeviceIdentity.uid(application)
-    var deviceBlocked by mutableStateOf(deviceStateStore.isBlocked())
+    private val initialBlockedUntil = deviceStateStore.blockedUntil()
+    private val initialBanActive = deviceStateStore.isBlocked() && !isBanExpired(initialBlockedUntil)
+    var deviceBlocked by mutableStateOf(initialBanActive)
+        private set
+    var deviceBlockedUntil by mutableStateOf(initialBlockedUntil.takeIf { initialBanActive })
         private set
     var deviceMaintenance by mutableStateOf(deviceStateStore.isMaintenance())
         private set
@@ -438,6 +444,7 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Pings the backend; network failures keep the last cached blocked state. */
     fun refreshDeviceStatus(manualCheck: Boolean = false) {
+        expireLocalBanIfNeeded()
         if (manualCheck) {
             if (updatePhase == UpdatePhase.CHECKING || updatePhase == UpdatePhase.DOWNLOADING) return
             if (updateInfo != null &&
@@ -499,7 +506,8 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
         val wasBlocked = deviceBlocked
         val wasMaintenance = deviceMaintenance
         deviceBlocked = heartbeat.blocked
-        deviceStateStore.setBlocked(heartbeat.blocked)
+        deviceBlockedUntil = if (heartbeat.blocked) heartbeat.blockedUntil else null
+        deviceStateStore.setBlocked(heartbeat.blocked, deviceBlockedUntil)
         val maintenance = heartbeat.maintenance
         val resolvedMessage = maintenance.message
             .trim()
@@ -584,6 +592,23 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
             updatePhase = UpdatePhase.AVAILABLE
         }
         return true
+    }
+
+    /** Opens the app locally once a cached temporary ban has passed its deadline. */
+    private fun expireLocalBanIfNeeded() {
+        if (!deviceBlocked) return
+        if (!isBanExpired(deviceBlockedUntil)) return
+        deviceBlocked = false
+        deviceBlockedUntil = null
+        deviceStateStore.setBlocked(false, null)
+    }
+
+    private fun isBanExpired(value: String?): Boolean {
+        if (value.isNullOrBlank()) return false
+        val expiry = runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+            ?: runCatching { Instant.parse(value) }.getOrNull()
+            ?: return false
+        return !expiry.isAfter(Instant.now())
     }
 
     fun dismissAnnouncement() {

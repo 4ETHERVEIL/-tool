@@ -6,9 +6,11 @@ Fitur:
 - Login admin memakai Supabase Auth (email + password).
 - Dashboard statistik: total perangkat, online, diblokir, pengumuman aktif.
 - Daftar perangkat: model HP, versi Android, versi app, UID (`xnr-XXXXX`), terakhir aktif.
-- Blokir / buka blokir perangkat.
+- Ban perangkat sementara (dengan masa berlaku) atau permanen, plus buka blokir. Ban sementara otomatis terbuka kembali saat waktunya habis.
+- Tiga preset durasi ban sementara yang bisa diatur di tab **Tamper** (default 1 jam, 1 hari, 7 hari).
 - Catatan admin per perangkat.
 - Kirim / nonaktifkan / hapus pengumuman yang akan tampil di aplikasi.
+- Tab **Tamper**: daftar laporan APK yang dimodifikasi/di-resign/di-rename (UID, model, versi, alasan, package, signer, jumlah laporan), tombol ban cepat sesuai preset atau ban permanen, buka blokir, dan hapus laporan. Tab menampilkan badge jumlah laporan.
 - Tab **Maintenance**: mode maintenance global dengan toggle aktif/nonaktif + pesan maintenance yang tampil di semua perangkat (perangkat yang diblokir tetap melihat layar blokir). Tab menampilkan badge **Aktif** saat maintenance menyala.
 - Tab **Update**: daftar rilis APK (draft & sudah terbit) dari Edge Function, tombol **Rilis Update** untuk mempublikasikan rilis dan mengaktifkan dialog update di APK 1.2.2+, serta tombol **Matikan Update** untuk menonaktifkan target update. Tab menampilkan badge **Aktif** saat target update menyala.
 
@@ -72,6 +74,8 @@ Response:
 {
   "status": "active",
   "blocked_at": null,
+  "blocked_until": null,
+  "blocked_reason": "",
   "announcement": {
     "id": "...",
     "title": "...",
@@ -95,12 +99,37 @@ Response:
 }
 ```
 
-- `status = "blocked"` → aplikasi menampilkan layar diblokir dan tidak bisa dipakai sampai admin membuka blokir.
+- `status = "blocked"` → aplikasi menampilkan layar diblokir dan tidak bisa dipakai sampai admin membuka blokir. `blocked_until` berisi waktu berakhir untuk ban sementara, atau `null` untuk ban permanen. Saat `blocked_until <= now()`, `device_heartbeat` otomatis mengubah perangkat kembali `active` sehingga aplikasi bisa dibuka lagi pada pengecekan status berikutnya (APK 1.2.2+ juga membuka layar blokir sementara secara lokal jika waktunya sudah lewat). `blocked_reason` mencatat sumber ban, misalnya `Ban admin` atau `Laporan tamper`.
 - `maintenance.active = true` → perangkat yang tidak diblokir menampilkan layar maintenance dan tidak bisa memakai aplikasi sampai admin mematikan mode maintenance. Status maintenance di-cache dan tetap dipakai saat offline.
 - `announcement` tidak null → aplikasi menampilkan pengumuman terbaru sekali per pengumuman (tidak tampil saat perangkat diblokir atau maintenance).
 - `update.active = true` dan versinya lebih baru dari versi terpasang → aplikasi menampilkan dialog update dari target admin panel; APK diunduh di dalam aplikasi dengan verifikasi ukuran + SHA-256 lalu pemasang Android dibuka. Jika tidak aktif atau versinya tidak lebih baru, dialog update tidak muncul. Detail ada di bagian Edge Function rilis di bawah.
 - `device_key` berisi UID perangkat `xnr-XXXXX` (5 digit angka) yang dihitung deterministik dari `ANDROID_ID` (SHA-256 mod 100000). UID tetap sama setelah clear data/uninstall/reinstall selama signing key aplikasi sama dan perangkat tidak di-factory reset; UID ditampilkan di pojok kanan atas header aplikasi.
 - Karena 5 digit hanya punya 100.000 kombinasi, dua perangkat secara teori bisa mendapat UID yang sama.
+
+### Laporan tamper (tab Tamper)
+
+APK 1.2.2+ yang gagal verifikasi package/signature (atau gagal verifikasi signature native) mengirim laporan ke RPC `device_tamper_report` sebelum/di samping menampilkan layar tamper:
+
+```http
+POST {SUPABASE_URL}/rest/v1/rpc/device_tamper_report
+apikey: {ANON_KEY}
+Authorization: Bearer {ANON_KEY}
+Content-Type: application/json
+
+{
+  "p_device_key": "xnr-48291",
+  "p_device_model": "Infinix X669C",
+  "p_android_version": "12",
+  "p_app_version": "1.2.2",
+  "p_reason": "Signature APK tidak cocok dengan sertifikat resmi",
+  "p_reported_package": "com.xenora.tool",
+  "p_reported_signer": "..."
+}
+```
+
+- Laporan disimpan di tabel `tamper_reports` (satu baris per UID, `report_count` bertambah untuk laporan berikutnya) dan memastikan UID tersebut ada di tabel `devices` agar bisa langsung diban dari tab **Tamper**.
+- Admin bisa memilih tiga durasi ban sementara yang tersimpan di tabel `ban_settings` (dalam menit), atau **Ban Permanen**. Masa ban sementara disimpan di `devices.blocked_until`; setelah lewat, heartbeat otomatis membuka perangkat.
+- Batasan: pelaku crack yang mem-patch total pengecekan tamper bisa memblokir atau memalsukan laporan. Ban bekerja berdasarkan UID yang dikirim; pada Android 8+, APK yang di-resign dengan kunci lain biasanya menghasilkan UID berbeda dari APK resmi.
 
 ## 4. Edge Function rilis (tab Update)
 
@@ -118,7 +147,8 @@ Tab **Update** memakai Edge Function `xenora-release` di [`../supabase/functions
 ## Keamanan
 
 - RLS aktif: hanya user `authenticated` (admin) yang bisa membaca/mengubah tabel lewat panel.
-- Role `anon` tidak punya akses langsung ke tabel; hanya boleh menjalankan RPC `device_heartbeat`.
+- Role `anon` tidak punya akses langsung ke tabel; hanya boleh menjalankan RPC `device_heartbeat` dan `device_tamper_report`.
 - Tabel `app_update` hanya bisa diakses role `authenticated`; target update dikirim ke APK lewat RPC `device_heartbeat`.
+- Tabel `tamper_reports` dan `ban_settings` hanya bisa diakses role `authenticated`; laporan tamper masuk lewat RPC `device_tamper_report` yang memvalidasi format UID.
 - Edge Function `xenora-release` memverifikasi JWT admin dan menyimpan token GitHub hanya di secret Supabase (tidak pernah masuk repo atau APK).
 - Nonaktifkan signup publik supaya hanya akun admin yang dibuat manual yang bisa login.

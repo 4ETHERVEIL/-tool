@@ -25,8 +25,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.xenora.tool.core.AppIntegrity
+import com.xenora.tool.core.DeviceControl
+import com.xenora.tool.core.DeviceIdentity
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.screens.DeviceBlockedScreen
@@ -35,7 +38,9 @@ import com.xenora.tool.ui.screens.SplashVideoScreen
 import com.xenora.tool.ui.screens.StorageAccessScreen
 import com.xenora.tool.ui.screens.TamperDetectedScreen
 import com.xenora.tool.ui.theme.XenoraTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -48,6 +53,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         val trusted = AppIntegrity.isTrusted(applicationContext)
+        if (!trusted && savedInstanceState == null) {
+            reportTamperToAdmin()
+        }
         // Only touch the ViewModel when the APK is trusted; accessing it starts
         // the first device heartbeat during the splash video.
         val trustedViewModel: XenoraViewModel? = if (trusted) viewModel else null
@@ -67,6 +75,20 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Sends the tamper diagnosis (UID, device info, reason, package, signer)
+     * to the admin panel without blocking the tamper screen.
+     */
+    private fun reportTamperToAdmin() {
+        val appContext = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                val diagnosis = AppIntegrity.diagnose(appContext) ?: return@runCatching
+                DeviceControl.reportTamper(DeviceIdentity.uid(appContext), diagnosis)
             }
         }
     }
@@ -118,6 +140,7 @@ private fun XenoraRoot(
     when {
         viewModel.deviceBlocked -> DeviceBlockedScreen(
             uid = viewModel.deviceUid,
+            blockedUntil = viewModel.deviceBlockedUntil,
             onClose = onCloseApp,
         )
         viewModel.deviceMaintenance -> DeviceMaintenanceScreen(

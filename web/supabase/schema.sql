@@ -18,8 +18,14 @@ create table if not exists public.devices (
   note text not null default '',
   first_seen timestamptz not null default now(),
   last_seen timestamptz not null default now(),
-  blocked_at timestamptz
+  blocked_at timestamptz,
+  blocked_until timestamptz,
+  blocked_reason text not null default ''
 );
+
+-- Migrasi aman untuk database yang sudah berjalan.
+alter table public.devices add column if not exists blocked_until timestamptz;
+alter table public.devices add column if not exists blocked_reason text not null default '';
 
 create index if not exists devices_last_seen_idx on public.devices (last_seen desc);
 create index if not exists devices_status_idx on public.devices (status);
@@ -67,6 +73,47 @@ insert into public.app_update (id)
 values (1)
 on conflict (id) do nothing;
 
+-- Laporan APK tidak resmi / dimodifikasi. Satu baris per UID, berisi laporan
+-- terakhir beserta jumlah laporan yang diterima.
+create table if not exists public.tamper_reports (
+  id uuid primary key default gen_random_uuid(),
+  device_key text not null unique,
+  device_model text not null default '',
+  android_version text not null default '',
+  app_version text not null default '',
+  reason text not null default '',
+  reported_package text not null default '',
+  reported_signer text not null default '',
+  report_count integer not null default 1,
+  first_reported_at timestamptz not null default now(),
+  last_reported_at timestamptz not null default now()
+);
+
+create index if not exists tamper_reports_last_reported_idx
+  on public.tamper_reports (last_reported_at desc);
+
+-- Tiga preset durasi ban sementara (dalam menit). Ban permanen tidak
+-- memakai batas waktu (devices.blocked_until = null).
+create table if not exists public.ban_settings (
+  id integer primary key check (id = 1),
+  duration_1_minutes integer not null default 60
+    check (duration_1_minutes between 1 and 5256000),
+  duration_2_minutes integer not null default 1440
+    check (duration_2_minutes between 1 and 5256000),
+  duration_3_minutes integer not null default 10080
+    check (duration_3_minutes between 1 and 5256000),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.ban_settings (
+  id,
+  duration_1_minutes,
+  duration_2_minutes,
+  duration_3_minutes
+)
+values (1, 60, 1440, 10080)
+on conflict (id) do nothing;
+
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- Admin panel memakai akun Supabase Auth (authenticated). Pastikan signup
@@ -79,16 +126,22 @@ alter table public.devices enable row level security;
 alter table public.announcements enable row level security;
 alter table public.app_status enable row level security;
 alter table public.app_update enable row level security;
+alter table public.tamper_reports enable row level security;
+alter table public.ban_settings enable row level security;
 
 revoke all on table public.devices from anon;
 revoke all on table public.announcements from anon;
 revoke all on table public.app_status from anon;
 revoke all on table public.app_update from anon;
+revoke all on table public.tamper_reports from anon;
+revoke all on table public.ban_settings from anon;
 
 grant select, insert, update, delete on table public.devices to authenticated;
 grant select, insert, update, delete on table public.announcements to authenticated;
 grant select, insert, update, delete on table public.app_status to authenticated;
 grant select, insert, update, delete on table public.app_update to authenticated;
+grant select, insert, update, delete on table public.tamper_reports to authenticated;
+grant select, insert, update, delete on table public.ban_settings to authenticated;
 
 drop policy if exists "admins manage devices" on public.devices;
 create policy "admins manage devices"
@@ -122,6 +175,22 @@ create policy "admins manage app update"
   using (true)
   with check (true);
 
+drop policy if exists "admins manage tamper reports" on public.tamper_reports;
+create policy "admins manage tamper reports"
+  on public.tamper_reports
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "admins manage ban settings" on public.ban_settings;
+create policy "admins manage ban settings"
+  on public.ban_settings
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
 -- ---------------------------------------------------------------------------
 -- RPC untuk Xenora Tool (dipanggil dengan anon public key)
 -- POST {SUPABASE_URL}/rest/v1/rpc/device_heartbeat
@@ -131,7 +200,9 @@ create policy "admins manage app update"
 --   "p_android_version": "...",
 --   "p_app_version": "..."
 -- }
--- Response: status, blocked_at, announcement (atau null), maintenance, update, server_time
+-- Response: status, blocked_at, blocked_until, blocked_reason, announcement
+-- (atau null), maintenance, update, server_time
+-- Ban sementara (blocked_until terisi) otomatis dibuka saat waktu habis.
 -- ---------------------------------------------------------------------------
 
 create or replace function public.device_heartbeat(
@@ -147,6 +218,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_device public.devices%rowtype;
+  v_expired public.devices%rowtype;
   v_announcement jsonb;
   v_status public.app_status%rowtype;
   v_update public.app_update%rowtype;
@@ -176,6 +248,22 @@ begin
         last_seen = now()
   returning * into v_device;
 
+  -- Ban sementara berakhir otomatis; status perangkat dibuka kembali.
+  update public.devices
+     set status = 'active',
+         blocked_at = null,
+         blocked_until = null,
+         blocked_reason = ''
+   where device_key = v_device.device_key
+     and status = 'blocked'
+     and blocked_until is not null
+     and blocked_until <= now()
+  returning * into v_expired;
+
+  if found then
+    v_device := v_expired;
+  end if;
+
   select jsonb_build_object(
       'id', a.id,
       'title', a.title,
@@ -199,6 +287,8 @@ begin
   return jsonb_build_object(
     'status', v_device.status,
     'blocked_at', v_device.blocked_at,
+    'blocked_until', v_device.blocked_until,
+    'blocked_reason', coalesce(v_device.blocked_reason, ''),
     'announcement', v_announcement,
     'maintenance', jsonb_build_object(
       'active', coalesce(v_status.maintenance, false),
@@ -222,3 +312,103 @@ $$;
 
 revoke all on function public.device_heartbeat(text, text, text, text) from public;
 grant execute on function public.device_heartbeat(text, text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- RPC laporan tamper dari APK (dipanggil dengan anon public key)
+-- POST {SUPABASE_URL}/rest/v1/rpc/device_tamper_report
+-- body: {
+--   "p_device_key": "xnr-XXXXX",
+--   "p_device_model": "...",
+--   "p_android_version": "...",
+--   "p_app_version": "...",
+--   "p_reason": "...",
+--   "p_reported_package": "...",
+--   "p_reported_signer": "..."
+-- }
+-- Menyimpan/memperbarui laporan per UID dan memastikan baris perangkat ada
+-- agar admin panel bisa langsung mem-ban UID tersebut.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.device_tamper_report(
+  p_device_key text,
+  p_device_model text default '',
+  p_android_version text default '',
+  p_app_version text default '',
+  p_reason text default '',
+  p_reported_package text default '',
+  p_reported_signer text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_key text;
+begin
+  if p_device_key is null or length(trim(p_device_key)) < 8 then
+    raise exception 'device_key tidak valid';
+  end if;
+
+  v_key := left(trim(p_device_key), 128);
+
+  insert into public.devices (
+    device_key,
+    device_model,
+    android_version,
+    app_version,
+    last_seen
+  )
+  values (
+    v_key,
+    left(coalesce(p_device_model, ''), 120),
+    left(coalesce(p_android_version, ''), 60),
+    left(coalesce(p_app_version, ''), 40),
+    now()
+  )
+  on conflict (device_key) do update
+    set device_model = excluded.device_model,
+        android_version = excluded.android_version,
+        app_version = excluded.app_version,
+        last_seen = now();
+
+  insert into public.tamper_reports (
+    device_key,
+    device_model,
+    android_version,
+    app_version,
+    reason,
+    reported_package,
+    reported_signer,
+    report_count,
+    first_reported_at,
+    last_reported_at
+  )
+  values (
+    v_key,
+    left(coalesce(p_device_model, ''), 120),
+    left(coalesce(p_android_version, ''), 60),
+    left(coalesce(p_app_version, ''), 40),
+    left(coalesce(p_reason, ''), 240),
+    left(coalesce(p_reported_package, ''), 160),
+    left(coalesce(p_reported_signer, ''), 128),
+    1,
+    now(),
+    now()
+  )
+  on conflict (device_key) do update
+    set device_model = excluded.device_model,
+        android_version = excluded.android_version,
+        app_version = excluded.app_version,
+        reason = excluded.reason,
+        reported_package = excluded.reported_package,
+        reported_signer = excluded.reported_signer,
+        report_count = least(public.tamper_reports.report_count + 1, 1000000),
+        last_reported_at = now();
+
+  return jsonb_build_object('ok', true, 'server_time', now());
+end;
+$$;
+
+revoke all on function public.device_tamper_report(text, text, text, text, text, text, text) from public;
+grant execute on function public.device_tamper_report(text, text, text, text, text, text, text) to anon, authenticated;

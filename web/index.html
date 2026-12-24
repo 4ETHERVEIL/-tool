@@ -95,6 +95,10 @@
 
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="devices" type="button">Perangkat</button>
+        <button class="tab" data-tab="tamper" type="button">
+          Tamper
+          <span class="tab-badge danger" id="tamperTabBadge" hidden>0</span>
+        </button>
         <button class="tab" data-tab="announcements" type="button">Pengumuman</button>
         <button class="tab" data-tab="maintenance" type="button">
           Maintenance
@@ -123,6 +127,78 @@
         </div>
         <div id="devicesEmpty" class="empty" hidden>Belum ada perangkat terhubung.</div>
         <div id="deviceList" class="device-list"></div>
+      </section>
+
+      <section id="tamperSection" hidden>
+        <div class="tamper-wrap">
+          <section class="card">
+            <div class="maintenance-head">
+              <div>
+                <div class="kicker">PENGATURAN BAN</div>
+                <h2>Durasi Ban Sementara (1–3)</h2>
+                <p class="muted">Atur tiga pilihan cepat durasi ban sementara. Pilihan ini muncul saat mem-ban perangkat dari tab <strong>Tamper</strong> maupun tab <strong>Perangkat</strong>. Ban permanen tidak memiliki batas waktu.</p>
+              </div>
+            </div>
+            <form id="banSettingsForm" class="form">
+              <div class="ban-preset-grid">
+                <label>
+                  Waktu ban 1
+                  <div class="duration-input">
+                    <input id="banDuration1Value" type="number" min="1" max="9999" step="1" inputmode="numeric" required>
+                    <select id="banDuration1Unit">
+                      <option value="minutes">Menit</option>
+                      <option value="hours">Jam</option>
+                      <option value="days">Hari</option>
+                    </select>
+                  </div>
+                </label>
+                <label>
+                  Waktu ban 2
+                  <div class="duration-input">
+                    <input id="banDuration2Value" type="number" min="1" max="9999" step="1" inputmode="numeric" required>
+                    <select id="banDuration2Unit">
+                      <option value="minutes">Menit</option>
+                      <option value="hours">Jam</option>
+                      <option value="days">Hari</option>
+                    </select>
+                  </div>
+                </label>
+                <label>
+                  Waktu ban 3
+                  <div class="duration-input">
+                    <input id="banDuration3Value" type="number" min="1" max="9999" step="1" inputmode="numeric" required>
+                    <select id="banDuration3Unit">
+                      <option value="minutes">Menit</option>
+                      <option value="hours">Jam</option>
+                      <option value="days">Hari</option>
+                    </select>
+                  </div>
+                </label>
+              </div>
+              <div class="maintenance-actions">
+                <span class="muted" id="banPresetPreview">Pilihan saat ini: -</span>
+                <button class="btn primary" id="banSettingsSaveBtn" type="submit">Simpan Durasi Ban</button>
+              </div>
+            </form>
+            <div class="hint">
+              Ban sementara otomatis berakhir saat waktunya habis; perangkat bisa membuka aplikasi kembali pada pengecekan status berikutnya. Ban permanen tetap berlaku sampai admin menekan <strong>Buka blokir</strong>.
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="update-list-head">
+              <div>
+                <div class="kicker">LAPORAN TAMPER</div>
+                <h2>APK Terdeteksi Dimodifikasi</h2>
+                <p class="muted">Daftar UID yang mengirim laporan karena APK diubah, di-resign, atau package-nya berbeda. Ban langsung dari daftar ini untuk memblokir UID tersebut.</p>
+              </div>
+              <button class="btn ghost small" id="tamperRefreshBtn" type="button">Refresh</button>
+            </div>
+            <div id="tamperError" class="error box-error" hidden></div>
+            <div id="tamperEmpty" class="empty" hidden>Belum ada laporan tamper.</div>
+            <div id="tamperList" class="tamper-list"></div>
+          </section>
+        </div>
       </section>
 
       <section id="announcementsSection" hidden>
@@ -223,6 +299,13 @@
     <div class="modal card" role="dialog" aria-modal="true" aria-label="Detail perangkat">
       <button class="modal-close" id="modalClose" type="button" aria-label="Tutup">&times;</button>
       <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="banBackdrop" hidden>
+    <div class="modal card" role="dialog" aria-modal="true" aria-label="Atur ban perangkat">
+      <button class="modal-close" id="banModalClose" type="button" aria-label="Tutup">&times;</button>
+      <div id="banModalContent"></div>
     </div>
   </div>
 

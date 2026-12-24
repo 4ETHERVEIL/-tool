@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,11 @@ import com.xenora.tool.ui.components.BodyText
 import com.xenora.tool.ui.components.Kicker
 import com.xenora.tool.ui.components.PrimaryButton
 import com.xenora.tool.ui.theme.XenoraColors
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Non-dismissible screen shown while the admin has blocked this device's UID.
@@ -40,10 +46,24 @@ import com.xenora.tool.ui.theme.XenoraColors
 @Composable
 fun DeviceBlockedScreen(
     uid: String,
+    blockedUntil: String?,
     onClose: () -> Unit,
 ) {
     // Back is consumed so the blocked screen cannot be skipped.
     BackHandler { }
+    val temporary = !blockedUntil.isNullOrBlank()
+    val expiryLabel = remember(blockedUntil) {
+        blockedUntil?.let(::formatBlockedUntil)
+    }
+    val description = if (temporary) {
+        if (expiryLabel != null) {
+            "Akses Xenora Tool untuk perangkat ini diblokir sementara sampai $expiryLabel. Aplikasi akan terbuka otomatis setelah waktu ban habis."
+        } else {
+            "Akses Xenora Tool untuk perangkat ini diblokir sementara. Aplikasi akan terbuka otomatis setelah waktu ban habis."
+        }
+    } else {
+        "Akses Xenora Tool untuk perangkat ini telah diblokir permanen oleh admin. Hubungi admin untuk membuka blokir."
+    }
 
     Box(
         modifier = Modifier
@@ -78,7 +98,10 @@ fun DeviceBlockedScreen(
                 )
             }
             Spacer(Modifier.height(18.dp))
-            Kicker("Akses diblokir", color = XenoraColors.Danger)
+            Kicker(
+                if (temporary) "Akses diblokir sementara" else "Akses diblokir permanen",
+                color = XenoraColors.Danger,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Perangkat ini diblokir",
@@ -90,7 +113,7 @@ fun DeviceBlockedScreen(
             )
             Spacer(Modifier.height(10.dp))
             BodyText(
-                text = "Akses Xenora Tool untuk perangkat ini telah diblokir oleh admin. Hubungi admin untuk membuka blokir.",
+                text = description,
                 color = XenoraColors.TextSecondary,
                 fontSize = 13,
                 lineHeight = 19,
@@ -128,4 +151,14 @@ fun DeviceBlockedScreen(
             )
         }
     }
+}
+
+private fun formatBlockedUntil(raw: String): String? {
+    val instant = runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrNull()
+        ?: runCatching { Instant.parse(raw) }.getOrNull()
+        ?: return null
+    val formatter = DateTimeFormatter
+        .ofPattern("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+        .withZone(ZoneId.systemDefault())
+    return formatter.format(instant)
 }

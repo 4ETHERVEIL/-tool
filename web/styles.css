@@ -211,7 +211,8 @@ label {
 }
 
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   padding: 11px 12px;
   border-radius: 12px;
@@ -224,13 +225,18 @@ textarea {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+select {
+  cursor: pointer;
+}
+
 textarea {
   resize: vertical;
   min-height: 96px;
 }
 
 input:focus,
-textarea:focus {
+textarea:focus,
+select:focus {
   border-color: rgba(86, 232, 226, 0.65);
   box-shadow: 0 0 0 3px rgba(86, 232, 226, 0.1);
 }
@@ -680,6 +686,12 @@ textarea::placeholder {
   color: var(--cyan);
 }
 
+.tab-badge.danger {
+  border-color: rgba(255, 107, 116, 0.45);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .tab:hover {
   color: var(--text);
 }
@@ -845,10 +857,138 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
+.device-ban-until {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
 .device-actions {
   display: flex;
   gap: 7px;
   justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.tamper-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 920px;
+}
+
+.ban-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.duration-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 7px;
+}
+
+.tamper-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.tamper-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(5, 8, 9, 0.45);
+}
+
+.tamper-card.blocked {
+  border-color: rgba(255, 107, 116, 0.35);
+  background: rgba(255, 107, 116, 0.045);
+}
+
+.tamper-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tamper-title {
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.tamper-uid {
+  margin-top: 3px;
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tamper-meta,
+.tamper-time {
+  margin-top: 5px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.tamper-reason {
+  margin-top: 11px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tamper-reason strong {
+  color: var(--text);
+}
+
+.tamper-tech {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.tamper-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.tamper-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ban-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ban-choice-grid .btn {
+  width: 100%;
 }
 
 .empty {
@@ -1058,6 +1198,18 @@ textarea::placeholder {
 
   .release-head {
     flex-direction: column;
+  }
+
+  .ban-preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tamper-head {
+    flex-direction: column;
+  }
+
+  .ban-choice-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .page {

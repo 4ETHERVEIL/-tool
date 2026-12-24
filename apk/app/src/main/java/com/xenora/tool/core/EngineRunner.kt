@@ -15,6 +15,9 @@ import java.util.concurrent.TimeUnit
  */
 class EngineRunner(private val context: Context) {
 
+    @Volatile
+    private var nativeTamperReported = false
+
     fun engineFile(): File = File(context.applicationInfo.nativeLibraryDir, ENGINE_NAME)
 
     fun isInstalled(): Boolean = engineFile().isFile
@@ -56,6 +59,7 @@ class EngineRunner(private val context: Context) {
             )
         }
         if (!verifyNativeApk(binary)) {
+            reportNativeTamperOnce()
             return@withContext EngineResult(
                 task = task,
                 ok = false,
@@ -176,6 +180,28 @@ class EngineRunner(private val context: Context) {
     }
 
     suspend fun readVersion(): EngineResult = run("version")
+
+    private fun reportNativeTamperOnce() {
+        if (nativeTamperReported) return
+        nativeTamperReported = true
+        val appContext = context.applicationContext
+        Thread {
+            runCatching {
+                DeviceControl.reportTamper(
+                    uid = DeviceIdentity.uid(appContext),
+                    diagnosis = TamperDiagnosis(
+                        reason = "Verifikasi signature APK native gagal",
+                        packageName = appContext.packageName,
+                        signerSha256 = null,
+                    ),
+                )
+            }
+        }.apply {
+            name = "xenora-tamper-report"
+            isDaemon = true
+            start()
+        }
+    }
 
     /**
      * Independent native check: the Rust engine reads the APK Signing Block

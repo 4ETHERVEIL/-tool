@@ -7,10 +7,10 @@ package com.xenora.tool.core
  */
 object ReleaseInfo {
     val UPDATE_HIGHLIGHTS: List<String> = listOf(
-        "Update APK kini dirilis dari admin panel, bukan otomatis",
-        "Dialog update muncul dari target aktif yang dikirim server",
-        "Unduh dan pasang APK tetap di dalam aplikasi dengan verifikasi checksum",
-        "Proteksi anti-tamper dan obfuscation R8 tetap aktif",
+        "Laporan tamper otomatis dikirim ke panel admin saat APK dimodifikasi",
+        "Ban perangkat mendukung durasi sementara dan ban permanen",
+        "Perangkat otomatis terbuka kembali setelah waktu ban sementara habis",
+        "Update APK dikontrol dari admin panel dengan dialog tanpa tombol Tutup",
     )
 
     val FEATURES: List<String> = listOf(
@@ -30,8 +30,9 @@ object ReleaseInfo {
         "Proteksi anti-tamper: verifikasi tanda tangan APK saat runtime (Kotlin + native Rust) dan obfuscation R8; APK yang diubah, di-resign, atau di-rename tidak bisa dijalankan",
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
         "UID perangkat xnr-XXXXX (5 digit, stabil setelah reinstall/clear data) tampil di pojok kanan atas header dan terdaftar di panel admin",
-        "Kontrol perangkat lewat server: heartbeat otomatis, blokir/buka blokir, dan dialog pengumuman dari admin",
+        "Kontrol perangkat lewat server: heartbeat otomatis, ban sementara/permanen, buka blokir, dan dialog pengumuman dari admin",
+        "Laporan tamper ke panel admin: APK yang dimodifikasi mengirim UID, alasan, package, dan signature ke tab Tamper",
         "Mode maintenance global dari panel admin: layar maintenance tidak dapat dilewati dan otomatis terbuka kembali setelah admin mematikannya",
-        "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk heartbeat kontrol perangkat, cek target update, dan unduh APK update",
+        "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk heartbeat kontrol perangkat, laporan tamper, cek target update, dan unduh APK update",
     )
 }

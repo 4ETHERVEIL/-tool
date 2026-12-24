@@ -14,12 +14,23 @@
     notes: '',
     updated_at: null,
   });
+  const EMPTY_BAN_SETTINGS = Object.freeze({
+    duration_1_minutes: 60,
+    duration_2_minutes: 1440,
+    duration_3_minutes: 10080,
+    updated_at: null,
+  });
+  const MAX_BAN_MINUTES = 5256000;
 
   const $ = (id) => document.getElementById(id);
 
   let db = null;
   let currentUser = null;
   let devices = [];
+  let tamperReports = [];
+  let banSettings = { ...EMPTY_BAN_SETTINGS };
+  let banSettingsDirty = false;
+  let banTarget = null;
   let announcements = [];
   let appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
   let maintenanceDirty = false;
@@ -184,6 +195,56 @@
     return `${days} hari lalu`;
   }
 
+  function effectiveBlocked(device) {
+    if (!device || device.status !== 'blocked') return false;
+    if (!device.blocked_until) return true;
+    const until = new Date(device.blocked_until).getTime();
+    if (Number.isNaN(until)) return true;
+    return until > Date.now();
+  }
+
+  function banTypeLabel(device) {
+    if (!effectiveBlocked(device)) return 'Aktif';
+    return device.blocked_until ? 'Ban sementara' : 'Ban permanen';
+  }
+
+  function banDetailText(device) {
+    if (!effectiveBlocked(device)) return '';
+    if (!device.blocked_until) return 'Permanen';
+    return `s/d ${formatDate(device.blocked_until)}`;
+  }
+
+  function minutesToParts(minutes) {
+    const value = Math.max(1, Math.floor(Number(minutes) || 1));
+    if (value % 1440 === 0) return { value: value / 1440, unit: 'days' };
+    if (value % 60 === 0) return { value: value / 60, unit: 'hours' };
+    return { value, unit: 'minutes' };
+  }
+
+  function partsToMinutes(value, unit) {
+    const amount = Math.floor(Number(value));
+    if (!Number.isFinite(amount) || amount < 1) return null;
+    const multiplier = unit === 'days' ? 1440 : (unit === 'hours' ? 60 : 1);
+    const minutes = amount * multiplier;
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > MAX_BAN_MINUTES) return null;
+    return minutes;
+  }
+
+  function formatDurationMinutes(minutes) {
+    const value = Math.max(1, Math.floor(Number(minutes) || 1));
+    if (value % 1440 === 0) return `${value / 1440} hari`;
+    if (value % 60 === 0) return `${value / 60} jam`;
+    return `${value} menit`;
+  }
+
+  function banPresets() {
+    return [
+      banSettings.duration_1_minutes,
+      banSettings.duration_2_minutes,
+      banSettings.duration_3_minutes,
+    ].map((minutes) => Math.max(1, Math.floor(Number(minutes) || 1)));
+  }
+
   function isOnline(device) {
     if (!device || !device.last_seen) return false;
     const time = new Date(device.last_seen).getTime();
@@ -202,8 +263,8 @@
   }
 
   function renderStats() {
-    const onlineCount = devices.filter((d) => d.status !== 'blocked' && isOnline(d)).length;
-    const blockedCount = devices.filter((d) => d.status === 'blocked').length;
+    const onlineCount = devices.filter((d) => !effectiveBlocked(d) && isOnline(d)).length;
+    const blockedCount = devices.filter((d) => effectiveBlocked(d)).length;
     const activeAnnouncements = announcements.filter((a) => a.active).length;
     $('statTotal').textContent = String(devices.length);
     $('statOnline').textContent = String(onlineCount);
@@ -215,9 +276,9 @@
     const query = searchQuery.trim().toLowerCase();
     return devices.filter((device) => {
       const online = isOnline(device);
-      const blocked = device.status === 'blocked';
-      if (activeFilter === 'online' && !online) return false;
-      if (activeFilter === 'offline' && online) return false;
+      const blocked = effectiveBlocked(device);
+      if (activeFilter === 'online' && (blocked || !online)) return false;
+      if (activeFilter === 'offline' && (blocked || online)) return false;
       if (activeFilter === 'blocked' && !blocked) return false;
       if (!query) return true;
       const haystack = [
@@ -250,12 +311,16 @@
     list.innerHTML = items
       .map((device) => {
         const online = isOnline(device);
-        const blocked = device.status === 'blocked';
+        const blocked = effectiveBlocked(device);
         const model = escapeHtml(deviceModel(device));
         const android = escapeHtml(device.android_version || '-');
         const appVersion = escapeHtml(device.app_version || '-');
         const key = escapeHtml(device.device_key || '');
         const id = escapeHtml(device.id || '');
+        const banDetail = banDetailText(device);
+        const statusBadge = blocked
+          ? `<span class="badge blocked">${device.blocked_until ? 'Ban sementara' : 'Diblokir permanen'}</span>`
+          : (online ? '<span class="badge online">Online</span>' : '<span class="badge offline">Offline</span>');
         return `
           <article class="device-card" data-device-id="${id}">
             <div class="device-identity">
@@ -268,14 +333,14 @@
               ${device.note ? `<span title="${escapeHtml(device.note)}">Catatan: ${escapeHtml(device.note)}</span>` : ''}
             </div>
             <div class="device-status">
-              ${blocked ? '<span class="badge blocked">Diblokir</span>' : (online ? '<span class="badge online">Online</span>' : '<span class="badge offline">Offline</span>')}
+              ${statusBadge}
               <span class="device-last-seen" title="${escapeHtml(formatDate(device.last_seen))}">${escapeHtml(relativeTime(device.last_seen))}</span>
+              ${blocked ? `<span class="device-ban-until">${escapeHtml(banDetail)}</span>` : ''}
             </div>
             <div class="device-actions">
               <button class="btn ghost small" type="button" data-action="detail">Detail</button>
-              <button class="btn small ${blocked ? 'success' : 'danger'}" type="button" data-action="toggle-block">
-                ${blocked ? 'Buka blokir' : 'Blokir'}
-              </button>
+              <button class="btn ghost small" type="button" data-action="ban">${blocked ? 'Ubah ban' : 'Ban'}</button>
+              ${blocked ? '<button class="btn success small" type="button" data-action="toggle-block">Buka blokir</button>' : ''}
             </div>
           </article>
         `;
@@ -287,9 +352,11 @@
       const device = devices.find((d) => d.id === id);
       if (!device) return;
       const detailBtn = card.querySelector('[data-action="detail"]');
+      const banBtn = card.querySelector('[data-action="ban"]');
       const blockBtn = card.querySelector('[data-action="toggle-block"]');
       if (detailBtn) detailBtn.addEventListener('click', () => openDeviceModal(device));
-      if (blockBtn) blockBtn.addEventListener('click', () => toggleBlock(device));
+      if (banBtn) banBtn.addEventListener('click', () => openBanModal(device));
+      if (blockBtn) blockBtn.addEventListener('click', () => unblockDevice(device.device_key, device));
     });
   }
 
@@ -460,9 +527,150 @@
     });
   }
 
+  function renderBanSettingsControls(force = false) {
+    const preview = $('banPresetPreview');
+    if (preview && (force || !banSettingsDirty)) {
+      preview.textContent = `Pilihan saat ini: ${banPresets().map(formatDurationMinutes).join(' · ')}`;
+    }
+    if (!force && banSettingsDirty) return;
+    [1, 2, 3].forEach((slot) => {
+      const key = `duration_${slot}_minutes`;
+      const fallback = EMPTY_BAN_SETTINGS[key];
+      const parts = minutesToParts(banSettings[key] || fallback);
+      const valueEl = $(`banDuration${slot}Value`);
+      const unitEl = $(`banDuration${slot}Unit`);
+      if (valueEl) valueEl.value = String(parts.value);
+      if (unitEl) unitEl.value = parts.unit;
+    });
+  }
+
+  function readBanDurationInputs() {
+    const values = [];
+    for (const slot of [1, 2, 3]) {
+      const rawValue = $(`banDuration${slot}Value`)?.value;
+      const unit = $(`banDuration${slot}Unit`)?.value || 'minutes';
+      const minutes = partsToMinutes(rawValue, unit);
+      if (!minutes) return null;
+      values.push(minutes);
+    }
+    return values;
+  }
+
+  function updateBanPresetPreviewFromInputs() {
+    const preview = $('banPresetPreview');
+    if (!preview) return;
+    const values = readBanDurationInputs();
+    preview.textContent = values
+      ? `Pilihan saat ini: ${values.map(formatDurationMinutes).join(' · ')}`
+      : 'Lengkapi durasi ban 1–3 dengan angka yang valid.';
+  }
+
+  function renderTamper() {
+    const badge = $('tamperTabBadge');
+    if (badge) {
+      badge.textContent = String(tamperReports.length);
+      badge.hidden = tamperReports.length === 0;
+    }
+    renderBanSettingsControls();
+    const list = $('tamperList');
+    const empty = $('tamperEmpty');
+    if (!list) return;
+    if (tamperReports.length === 0) {
+      list.innerHTML = '';
+      if (empty) {
+        empty.textContent = 'Belum ada laporan tamper. Laporan muncul di sini saat APK modifikasi mengirim data ke server.';
+        show(empty);
+      }
+      return;
+    }
+    if (empty) hide(empty);
+    const presets = banPresets();
+    list.innerHTML = tamperReports
+      .map((report) => {
+        const id = escapeHtml(report.id || '');
+        const key = String(report.device_key || '');
+        const device = devices.find((d) => d.device_key === key) || null;
+        const blocked = effectiveBlocked(device);
+        const model = escapeHtml(report.device_model || deviceModel(device));
+        const statusBadge = blocked
+          ? `<span class="badge blocked">${device.blocked_until ? `Ban sementara · s/d ${escapeHtml(formatDate(device.blocked_until))}` : 'Diblokir permanen'}</span>`
+          : '<span class="badge warning">Belum diblokir</span>';
+        const presetButtons = presets
+          .map((minutes) => `<button class="btn danger small" type="button" data-tamper-action="ban" data-minutes="${minutes}" data-id="${id}">Ban ${escapeHtml(formatDurationMinutes(minutes))}</button>`)
+          .join('');
+        const count = Math.max(1, Number(report.report_count) || 1);
+        return `
+          <article class="tamper-card${blocked ? ' blocked' : ''}">
+            <div class="tamper-head">
+              <div>
+                <div class="tamper-title">${model}</div>
+                <div class="tamper-uid">UID ${escapeHtml(key || '-')}</div>
+                <div class="tamper-meta">
+                  Android ${escapeHtml(report.android_version || device?.android_version || '-')} ·
+                  App ${escapeHtml(report.app_version || device?.app_version || '-')} ·
+                  ${escapeHtml(count)}x laporan
+                </div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="tamper-reason"><strong>Alasan:</strong> ${escapeHtml(report.reason || 'APK tidak resmi')}</div>
+            <div class="tamper-tech">
+              <span>Package: ${escapeHtml(report.reported_package || '-')}</span>
+              <span>Signer: ${escapeHtml(report.reported_signer || 'tidak terbaca')}</span>
+            </div>
+            <div class="tamper-time">
+              Laporan terakhir ${escapeHtml(formatDate(report.last_reported_at))}
+              ${report.first_reported_at && report.first_reported_at !== report.last_reported_at ? ` · pertama ${escapeHtml(formatDate(report.first_reported_at))}` : ''}
+            </div>
+            <div class="tamper-foot">
+              <div class="tamper-actions">
+                ${presetButtons}
+                <button class="btn danger small" type="button" data-tamper-action="ban" data-minutes="" data-id="${id}">Ban Permanen</button>
+                ${blocked ? `<button class="btn success small" type="button" data-tamper-action="unban" data-id="${id}">Buka blokir</button>` : ''}
+              </div>
+              <button class="btn ghost small" type="button" data-tamper-action="delete" data-id="${id}">Hapus laporan</button>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    list.querySelectorAll('[data-tamper-action]').forEach((button) => {
+      const action = button.getAttribute('data-tamper-action');
+      const id = button.getAttribute('data-id');
+      const report = tamperReports.find((item) => item.id === id);
+      if (!report) return;
+      if (action === 'delete') {
+        button.addEventListener('click', () => deleteTamperReport(report));
+        return;
+      }
+      if (action === 'unban') {
+        button.addEventListener('click', () => {
+          const device = devices.find((d) => d.device_key === report.device_key) || null;
+          unblockDevice(report.device_key, device);
+        });
+        return;
+      }
+      if (action === 'ban') {
+        button.addEventListener('click', () => {
+          const device = devices.find((d) => d.device_key === report.device_key) || null;
+          const rawMinutes = button.getAttribute('data-minutes');
+          const minutes = rawMinutes === '' ? null : Number(rawMinutes);
+          applyBan({
+            device_key: report.device_key,
+            device_model: report.device_model || device?.device_model || '',
+            android_version: report.android_version || device?.android_version || '',
+            app_version: report.app_version || device?.app_version || '',
+          }, minutes, 'Laporan tamper');
+        });
+      }
+    });
+  }
+
   function renderAll() {
     renderStats();
     renderDevices();
+    renderTamper();
     renderAnnouncements();
     renderMaintenance();
     renderUpdate();
@@ -472,14 +680,28 @@
     modalDeviceId = device.id;
     const content = $('modalContent');
     if (!content) return;
-    const blocked = device.status === 'blocked';
+    const blocked = effectiveBlocked(device);
+    const blockedRows = blocked
+      ? `
+        <div class="detail-row">
+          <span class="detail-label">Jenis ban</span>
+          <span class="detail-value">${device.blocked_until ? 'Sementara' : 'Permanen'}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Diblokir pada</span>
+          <span class="detail-value">${escapeHtml(formatDate(device.blocked_at))}</span>
+        </div>
+        ${device.blocked_until ? `<div class="detail-row"><span class="detail-label">Ban berakhir</span><span class="detail-value">${escapeHtml(formatDate(device.blocked_until))}</span></div>` : ''}
+        ${device.blocked_reason ? `<div class="detail-row"><span class="detail-label">Alasan ban</span><span class="detail-value">${escapeHtml(device.blocked_reason)}</span></div>` : ''}
+      `
+      : '';
     content.innerHTML = `
       <div class="kicker">DETAIL PERANGKAT</div>
       <h2>${escapeHtml(deviceModel(device))}</h2>
       <div class="detail-grid">
         <div class="detail-row">
           <span class="detail-label">Status</span>
-          <span class="detail-value">${blocked ? '<span class="badge blocked">Diblokir</span>' : (isOnline(device) ? '<span class="badge online">Online</span>' : '<span class="badge offline">Offline</span>')}</span>
+          <span class="detail-value">${blocked ? `<span class="badge blocked">${escapeHtml(banTypeLabel(device))}</span>` : (isOnline(device) ? '<span class="badge online">Online</span>' : '<span class="badge offline">Offline</span>')}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">UID</span>
@@ -505,7 +727,7 @@
           <span class="detail-label">Pertama terlihat</span>
           <span class="detail-value">${escapeHtml(formatDate(device.first_seen))}</span>
         </div>
-        ${blocked ? `<div class="detail-row"><span class="detail-label">Diblokir pada</span><span class="detail-value">${escapeHtml(formatDate(device.blocked_at))}</span></div>` : ''}
+        ${blockedRows}
       </div>
       <label>
         Catatan admin
@@ -513,13 +735,13 @@
       </label>
       <div class="form">
         <button class="btn ghost full" id="saveNoteBtn" type="button">Simpan Catatan</button>
-        <button class="btn ${blocked ? 'success' : 'danger'} full" id="modalBlockBtn" type="button">
-          ${blocked ? 'Buka blokir perangkat' : 'Blokir perangkat'}
-        </button>
+        <button class="btn danger full" id="modalBanBtn" type="button">${blocked ? 'Ubah durasi ban' : 'Ban perangkat'}</button>
+        ${blocked ? '<button class="btn success full" id="modalBlockBtn" type="button">Buka blokir perangkat</button>' : ''}
       </div>
     `;
     show($('modalBackdrop'));
     const saveBtn = $('saveNoteBtn');
+    const banBtn = $('modalBanBtn');
     const blockBtn = $('modalBlockBtn');
     if (saveBtn) {
       saveBtn.addEventListener('click', async () => {
@@ -527,9 +749,15 @@
         await updateDeviceNote(device.id, note);
       });
     }
+    if (banBtn) {
+      banBtn.addEventListener('click', () => {
+        closeModal();
+        openBanModal(device);
+      });
+    }
     if (blockBtn) {
       blockBtn.addEventListener('click', async () => {
-        const ok = await toggleBlock(device);
+        const ok = await unblockDevice(device.device_key, device);
         if (ok) {
           const updated = devices.find((d) => d.id === device.id);
           if (updated) openDeviceModal(updated);
@@ -544,21 +772,80 @@
     hide($('modalBackdrop'));
   }
 
+  function openBanModal(source) {
+    if (!source || !source.device_key) return;
+    const device = devices.find((d) => d.device_key === source.device_key) || null;
+    banTarget = {
+      device_key: source.device_key,
+      device_model: source.device_model || device?.device_model || '',
+      android_version: source.android_version || device?.android_version || '',
+      app_version: source.app_version || device?.app_version || '',
+    };
+    const content = $('banModalContent');
+    if (!content) return;
+    const blocked = effectiveBlocked(device);
+    const presets = banPresets();
+    const presetButtons = presets
+      .map((minutes) => `<button class="btn danger" type="button" data-ban-minutes="${minutes}">Ban ${escapeHtml(formatDurationMinutes(minutes))}</button>`)
+      .join('');
+    content.innerHTML = `
+      <div class="kicker">ATUR BAN PERANGKAT</div>
+      <h2>${escapeHtml(deviceModel(banTarget))}</h2>
+      <div class="detail-grid">
+        <div class="detail-row">
+          <span class="detail-label">UID</span>
+          <span class="detail-value mono">${escapeHtml(banTarget.device_key)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Status saat ini</span>
+          <span class="detail-value">${blocked ? `<span class="badge blocked">${escapeHtml(banTypeLabel(device))}</span>${device.blocked_until ? ` <span class="device-ban-until">s/d ${escapeHtml(formatDate(device.blocked_until))}</span>` : ''}` : '<span class="badge offline">Tidak diblokir</span>'}</span>
+        </div>
+      </div>
+      <p class="muted">Pilih durasi ban sementara atau ban permanen. Ban sementara otomatis berakhir saat waktunya habis.</p>
+      <div class="ban-choice-grid">
+        ${presetButtons}
+        <button class="btn danger" type="button" data-ban-minutes="">Ban Permanen</button>
+      </div>
+      <div class="hint">Durasi cepat bisa diubah di tab <strong>Tamper → Durasi Ban Sementara</strong>.</div>
+    `;
+    show($('banBackdrop'));
+    content.querySelectorAll('[data-ban-minutes]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const raw = button.getAttribute('data-ban-minutes');
+        const minutes = raw === '' ? null : Number(raw);
+        applyBan(banTarget, minutes, 'Ban admin');
+      });
+    });
+  }
+
+  function closeBanModal() {
+    banTarget = null;
+    hide($('banBackdrop'));
+  }
+
   async function refreshData({ silent = false } = {}) {
     if (!db) return;
     try {
-      const [deviceResult, announcementResult, statusResult, updateResult] = await Promise.all([
+      const [deviceResult, announcementResult, statusResult, updateResult, tamperResult, banSettingsResult] = await Promise.all([
         db.from('devices').select('*').order('last_seen', { ascending: false }),
         db.from('announcements').select('*').order('created_at', { ascending: false }),
         db.from('app_status').select('*').eq('id', 1).maybeSingle(),
         db.from('app_update').select('*').eq('id', 1).maybeSingle(),
+        db.from('tamper_reports').select('*').order('last_reported_at', { ascending: false }),
+        db.from('ban_settings').select('*').eq('id', 1).maybeSingle(),
       ]);
       if (deviceResult.error) throw deviceResult.error;
       if (announcementResult.error) throw announcementResult.error;
       if (statusResult.error) throw statusResult.error;
       if (updateResult.error) throw updateResult.error;
+      if (tamperResult.error) throw tamperResult.error;
+      if (banSettingsResult.error) throw banSettingsResult.error;
       devices = Array.isArray(deviceResult.data) ? deviceResult.data : [];
       announcements = Array.isArray(announcementResult.data) ? announcementResult.data : [];
+      tamperReports = Array.isArray(tamperResult.data) ? tamperResult.data : [];
+      banSettings = banSettingsResult.data
+        ? { ...EMPTY_BAN_SETTINGS, ...banSettingsResult.data }
+        : { ...EMPTY_BAN_SETTINGS };
       appStatus = statusResult.data || {
         maintenance: false,
         message: DEFAULT_MAINTENANCE_MESSAGE,
@@ -566,6 +853,7 @@
       };
       appUpdate = updateResult.data ? { ...EMPTY_APP_UPDATE, ...updateResult.data } : { ...EMPTY_APP_UPDATE };
       showError($('dataError'), '');
+      showError($('tamperError'), '');
       renderAll();
       if (!silent) toast('Data diperbarui.');
     } catch (error) {
@@ -702,24 +990,124 @@
     }
   }
 
-  async function toggleBlock(device) {
-    if (!db || !device) return false;
-    const blocking = device.status !== 'blocked';
-    if (blocking) {
-      const ok = window.confirm(`Blokir ${deviceModel(device)}? Perangkat ini tidak akan bisa memakai Xenora Tool.`);
-      if (!ok) return false;
-    }
-    const payload = blocking
-      ? { status: 'blocked', blocked_at: new Date().toISOString() }
-      : { status: 'active', blocked_at: null };
-    const { error } = await db.from('devices').update(payload).eq('id', device.id);
-    if (error) {
+  async function applyBan(target, minutes, reasonLabel) {
+    if (!db || !target || !target.device_key) return false;
+    const permanent = minutes == null;
+    const durationLabel = permanent ? 'permanen' : formatDurationMinutes(minutes);
+    const message = permanent
+      ? `Ban ${deviceModel(target)} (${target.device_key}) secara permanen?`
+      : `Ban ${deviceModel(target)} (${target.device_key}) selama ${durationLabel}?`;
+    if (!window.confirm(message)) return false;
+    const now = Date.now();
+    const payload = {
+      device_key: target.device_key,
+      device_model: String(target.device_model || '').slice(0, 120),
+      android_version: String(target.android_version || '').slice(0, 60),
+      app_version: String(target.app_version || '').slice(0, 40),
+      status: 'blocked',
+      blocked_at: new Date(now).toISOString(),
+      blocked_until: permanent ? null : new Date(now + minutes * 60000).toISOString(),
+      blocked_reason: String(reasonLabel || 'Ban admin').slice(0, 120),
+    };
+    try {
+      const { error } = await db.from('devices').upsert(payload, { onConflict: 'device_key' });
+      if (error) {
+        toast(friendlyDataError(error), true);
+        return false;
+      }
+      toast(permanent ? 'Perangkat diban permanen.' : `Perangkat diban selama ${durationLabel}.`);
+      closeBanModal();
+      await refreshData({ silent: true });
+      return true;
+    } catch (error) {
       toast(friendlyDataError(error), true);
       return false;
     }
-    toast(blocking ? 'Perangkat diblokir.' : 'Blokir perangkat dibuka.');
-    await refreshData({ silent: true });
-    return true;
+  }
+
+  async function unblockDevice(deviceKey, device = null) {
+    if (!db || !deviceKey) return false;
+    try {
+      const { error } = await db
+        .from('devices')
+        .update({
+          status: 'active',
+          blocked_at: null,
+          blocked_until: null,
+          blocked_reason: '',
+        })
+        .eq('device_key', deviceKey);
+      if (error) {
+        toast(friendlyDataError(error), true);
+        return false;
+      }
+      toast('Blokir perangkat dibuka.');
+      closeBanModal();
+      await refreshData({ silent: true });
+      return true;
+    } catch (error) {
+      toast(friendlyDataError(error), true);
+      return false;
+    }
+  }
+
+  async function deleteTamperReport(report) {
+    if (!db || !report || !report.id) return;
+    const ok = window.confirm(`Hapus laporan tamper untuk UID ${report.device_key}?`);
+    if (!ok) return;
+    try {
+      const { error } = await db.from('tamper_reports').delete().eq('id', report.id);
+      if (error) {
+        toast(friendlyDataError(error), true);
+        return;
+      }
+      toast('Laporan tamper dihapus.');
+      await refreshData({ silent: true });
+    } catch (error) {
+      toast(friendlyDataError(error), true);
+    }
+  }
+
+  async function handleBanSettingsSubmit(event) {
+    event.preventDefault();
+    if (!db) return;
+    const values = readBanDurationInputs();
+    if (!values) {
+      toast('Isi durasi ban 1–3 dengan angka yang valid (maksimal 10 tahun).', true);
+      return;
+    }
+    const button = $('banSettingsSaveBtn');
+    if (button) button.disabled = true;
+    try {
+      const { error } = await db.from('ban_settings').upsert(
+        {
+          id: 1,
+          duration_1_minutes: values[0],
+          duration_2_minutes: values[1],
+          duration_3_minutes: values[2],
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+      if (error) {
+        toast(friendlyDataError(error), true);
+        return;
+      }
+      banSettingsDirty = false;
+      banSettings = {
+        ...banSettings,
+        duration_1_minutes: values[0],
+        duration_2_minutes: values[1],
+        duration_3_minutes: values[2],
+      };
+      renderBanSettingsControls(true);
+      toast('Durasi ban disimpan.');
+      await refreshData({ silent: true });
+    } catch (error) {
+      toast(friendlyDataError(error), true);
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   async function updateDeviceNote(id, note) {
@@ -785,6 +1173,15 @@
     showError($('updateError'), '');
   }
 
+  function resetTamperState() {
+    tamperReports = [];
+    banSettings = { ...EMPTY_BAN_SETTINGS };
+    banSettingsDirty = false;
+    banTarget = null;
+    hide($('banBackdrop'));
+    showError($('tamperError'), '');
+  }
+
   function showSetup(prefill = null) {
     stopPolling();
     currentUser = null;
@@ -793,6 +1190,7 @@
     appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
     maintenanceDirty = false;
     resetUpdateState();
+    resetTamperState();
     setView('setupView');
     showError($('setupError'), '');
     const config = prefill || loadConfig();
@@ -806,6 +1204,7 @@
     stopPolling();
     maintenanceDirty = false;
     resetUpdateState();
+    resetTamperState();
     setView('loginView');
     showError($('loginError'), '');
     $('loginPassword').value = '';
@@ -814,6 +1213,7 @@
   function showApp(user) {
     currentUser = user;
     resetUpdateState();
+    resetTamperState();
     setView('appView');
     $('adminEmail').textContent = user?.email || 'admin';
     switchTab(activeTab);
@@ -887,15 +1287,19 @@
   }
 
   function switchTab(tab) {
-    activeTab = ['devices', 'announcements', 'maintenance', 'update'].includes(tab) ? tab : 'devices';
+    activeTab = ['devices', 'tamper', 'announcements', 'maintenance', 'update'].includes(tab) ? tab : 'devices';
     document.querySelectorAll('.tab').forEach((button) => {
       button.classList.toggle('active', button.getAttribute('data-tab') === activeTab);
     });
     hide($('devicesSection'));
+    hide($('tamperSection'));
     hide($('announcementsSection'));
     hide($('maintenanceSection'));
     hide($('updateSection'));
-    if (activeTab === 'announcements') {
+    if (activeTab === 'tamper') {
+      show($('tamperSection'));
+      renderTamper();
+    } else if (activeTab === 'announcements') {
       show($('announcementsSection'));
     } else if (activeTab === 'maintenance') {
       show($('maintenanceSection'));
@@ -937,6 +1341,19 @@
     $('updateRefreshBtn').addEventListener('click', () => loadReleases());
     $('disableUpdateBtn').addEventListener('click', handleDisableUpdate);
 
+    $('tamperRefreshBtn').addEventListener('click', () => refreshData());
+    $('banSettingsForm').addEventListener('submit', handleBanSettingsSubmit);
+    [1, 2, 3].forEach((slot) => {
+      const valueEl = $(`banDuration${slot}Value`);
+      const unitEl = $(`banDuration${slot}Unit`);
+      const markDirty = () => {
+        banSettingsDirty = true;
+        updateBanPresetPreviewFromInputs();
+      };
+      if (valueEl) valueEl.addEventListener('input', markDirty);
+      if (unitEl) unitEl.addEventListener('change', markDirty);
+    });
+
     $('maintenanceForm').addEventListener('submit', handleMaintenanceSubmit);
     $('maintenanceToggle').addEventListener('change', () => {
       maintenanceDirty = true;
@@ -976,8 +1393,15 @@
     $('modalBackdrop').addEventListener('click', (event) => {
       if (event.target === $('modalBackdrop')) closeModal();
     });
+    $('banModalClose').addEventListener('click', closeBanModal);
+    $('banBackdrop').addEventListener('click', (event) => {
+      if (event.target === $('banBackdrop')) closeBanModal();
+    });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeModal();
+      if (event.key === 'Escape') {
+        if (!$('banBackdrop').hidden) closeBanModal();
+        else closeModal();
+      }
     });
   }
 

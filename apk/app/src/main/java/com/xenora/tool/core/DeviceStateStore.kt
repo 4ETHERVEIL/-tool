@@ -8,8 +8,17 @@ class DeviceStateStore(context: Context) {
 
     fun isBlocked(): Boolean = sp.getBoolean(KEY_BLOCKED, false)
 
-    fun setBlocked(blocked: Boolean) {
-        sp.edit().putBoolean(KEY_BLOCKED, blocked).apply()
+    fun blockedUntil(): String? =
+        sp.getString(KEY_BLOCKED_UNTIL, null)?.takeIf { it.isNotBlank() }
+
+    fun setBlocked(blocked: Boolean, blockedUntil: String? = null) {
+        val editor = sp.edit().putBoolean(KEY_BLOCKED, blocked)
+        if (blocked && !blockedUntil.isNullOrBlank()) {
+            editor.putString(KEY_BLOCKED_UNTIL, blockedUntil)
+        } else {
+            editor.remove(KEY_BLOCKED_UNTIL)
+        }
+        editor.apply()
     }
 
     fun isMaintenance(): Boolean = sp.getBoolean(KEY_MAINTENANCE, false)
@@ -38,6 +47,7 @@ class DeviceStateStore(context: Context) {
             "Xenora Tool sedang dalam maintenance. Silakan coba lagi beberapa saat lagi."
 
         private const val KEY_BLOCKED = "blocked"
+        private const val KEY_BLOCKED_UNTIL = "blocked_until"
         private const val KEY_MAINTENANCE = "maintenance"
         private const val KEY_MAINTENANCE_MESSAGE = "maintenance_message"
         private const val KEY_SEEN_ANNOUNCEMENT = "seen_announcement_id"

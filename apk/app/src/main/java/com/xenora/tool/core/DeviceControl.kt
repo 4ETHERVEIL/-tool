@@ -32,6 +32,7 @@ data class DeviceUpdate(
 data class DeviceHeartbeat(
     val blocked: Boolean,
     val blockedAt: String?,
+    val blockedUntil: String?,
     val announcement: DeviceAnnouncement?,
     val maintenance: DeviceMaintenance,
     val update: DeviceUpdate,
@@ -48,6 +49,7 @@ object DeviceControl {
             "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpaXRzcHlxc21zeGR4b2V4YWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNTE4MjEsImV4cCI6MjExMzYyNzgyMX0." +
             "-8W0RRdeh3--feVMZO6yFXlhnd-jT7K36C3UaM0Hczw"
     private const val HEARTBEAT_RPC = "$SUPABASE_URL/rest/v1/rpc/device_heartbeat"
+    private const val TAMPER_REPORT_RPC = "$SUPABASE_URL/rest/v1/rpc/device_tamper_report"
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 8_000
     private const val USER_AGENT = "XenoraTool"
@@ -60,7 +62,81 @@ object DeviceControl {
             put("p_android_version", Build.VERSION.RELEASE.trim())
             put("p_app_version", BuildConfig.VERSION_NAME)
         }
-        val connection = (URL(HEARTBEAT_RPC).openConnection() as HttpURLConnection).apply {
+        val json = postJson(HEARTBEAT_RPC, payload)
+        val status = json.optString("status", "active")
+        val blocked = status.equals("blocked", ignoreCase = true)
+        val blockedAt = nullableText(json, "blocked_at")
+        val blockedUntil = nullableText(json, "blocked_until")
+        val announcement = json.optJSONObject("announcement")?.let { obj ->
+            val id = obj.optString("id").trim()
+            val title = obj.optString("title").trim()
+            val body = obj.optString("body").trim()
+            if (id.isBlank() || (title.isBlank() && body.isBlank())) {
+                null
+            } else {
+                val createdAt = if (obj.isNull("created_at")) {
+                    null
+                } else {
+                    obj.optString("created_at").takeIf { it.isNotBlank() }
+                }
+                DeviceAnnouncement(
+                    id = id,
+                    title = title.ifBlank { "Pengumuman" },
+                    body = body,
+                    createdAt = createdAt,
+                )
+            }
+        }
+        val maintenanceObj = json.optJSONObject("maintenance")
+        val maintenance = DeviceMaintenance(
+            active = maintenanceObj?.optBoolean("active", false) ?: false,
+            message = maintenanceObj?.optString("message").orEmpty().trim(),
+        )
+        val updateObj = json.optJSONObject("update")
+        val updateSha = if (updateObj == null || updateObj.isNull("sha256")) {
+            null
+        } else {
+            updateObj.optString("sha256").trim().lowercase().takeIf { value ->
+                value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
+            }
+        }
+        val update = DeviceUpdate(
+            active = updateObj?.optBoolean("active", false) ?: false,
+            version = updateObj?.optString("version").orEmpty().trim(),
+            tagName = updateObj?.optString("tag").orEmpty().trim(),
+            notes = updateObj?.optString("notes").orEmpty().trim(),
+            downloadUrl = updateObj?.optString("apk_url").orEmpty().trim(),
+            sizeBytes = (updateObj?.optLong("size_bytes", 0L) ?: 0L).coerceAtLeast(0L),
+            sha256 = updateSha,
+        )
+        return DeviceHeartbeat(
+            blocked = blocked,
+            blockedAt = blockedAt,
+            blockedUntil = blockedUntil,
+            announcement = announcement,
+            maintenance = maintenance,
+            update = update,
+        )
+    }
+
+    /** Reports a tampered/unofficial APK to the admin panel. */
+    @Throws(IOException::class)
+    fun reportTamper(uid: String, diagnosis: TamperDiagnosis) {
+        val payload = JSONObject().apply {
+            put("p_device_key", uid)
+            put("p_device_model", Build.MODEL.trim())
+            put("p_android_version", Build.VERSION.RELEASE.trim())
+            put("p_app_version", BuildConfig.VERSION_NAME)
+            put("p_reason", diagnosis.reason)
+            put("p_reported_package", diagnosis.packageName)
+            put("p_reported_signer", diagnosis.signerSha256.orEmpty())
+        }
+        postJson(TAMPER_REPORT_RPC, payload)
+    }
+
+    @Throws(IOException::class)
+    private fun postJson(url: String, payload: JSONObject): JSONObject {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -86,66 +162,15 @@ object DeviceControl {
                 throw IOException("Server kontrol HTTP $code$suffix")
             }
             val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val json = JSONObject(raw)
-            val status = json.optString("status", "active")
-            val blocked = status.equals("blocked", ignoreCase = true)
-            val blockedAt = if (json.isNull("blocked_at")) {
-                null
-            } else {
-                json.optString("blocked_at")
-                    .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
-            }
-            val announcement = json.optJSONObject("announcement")?.let { obj ->
-                val id = obj.optString("id").trim()
-                val title = obj.optString("title").trim()
-                val body = obj.optString("body").trim()
-                if (id.isBlank() || (title.isBlank() && body.isBlank())) {
-                    null
-                } else {
-                    val createdAt = if (obj.isNull("created_at")) {
-                        null
-                    } else {
-                        obj.optString("created_at").takeIf { it.isNotBlank() }
-                    }
-                    DeviceAnnouncement(
-                        id = id,
-                        title = title.ifBlank { "Pengumuman" },
-                        body = body,
-                        createdAt = createdAt,
-                    )
-                }
-            }
-            val maintenanceObj = json.optJSONObject("maintenance")
-            val maintenance = DeviceMaintenance(
-                active = maintenanceObj?.optBoolean("active", false) ?: false,
-                message = maintenanceObj?.optString("message").orEmpty().trim(),
-            )
-            val updateObj = json.optJSONObject("update")
-            val updateSha = if (updateObj == null || updateObj.isNull("sha256")) {
-                null
-            } else {
-                updateObj.optString("sha256").trim().lowercase().takeIf { value ->
-                    value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
-                }
-            }
-            val update = DeviceUpdate(
-                active = updateObj?.optBoolean("active", false) ?: false,
-                version = updateObj?.optString("version").orEmpty().trim(),
-                tagName = updateObj?.optString("tag").orEmpty().trim(),
-                notes = updateObj?.optString("notes").orEmpty().trim(),
-                downloadUrl = updateObj?.optString("apk_url").orEmpty().trim(),
-                sizeBytes = (updateObj?.optLong("size_bytes", 0L) ?: 0L).coerceAtLeast(0L),
-                sha256 = updateSha,
-            )
-            return DeviceHeartbeat(
-                blocked = blocked,
-                blockedAt = blockedAt,
-                announcement = announcement,
-                maintenance = maintenance,
-                update = update,
-            )
+            return JSONObject(raw)
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun nullableText(json: JSONObject, key: String): String? {
+        if (json.isNull(key)) return null
+        return json.optString(key)
+            .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
     }
 }
