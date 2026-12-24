@@ -30,6 +30,7 @@ import com.xenora.tool.core.AppIntegrity
 import com.xenora.tool.ui.XenoraApp
 import com.xenora.tool.ui.XenoraViewModel
 import com.xenora.tool.ui.screens.DeviceBlockedScreen
+import com.xenora.tool.ui.screens.DeviceMaintenanceScreen
 import com.xenora.tool.ui.screens.SplashVideoScreen
 import com.xenora.tool.ui.screens.StorageAccessScreen
 import com.xenora.tool.ui.screens.TamperDetectedScreen
@@ -117,6 +118,10 @@ private fun XenoraRoot(
     when {
         viewModel.deviceBlocked -> DeviceBlockedScreen(
             uid = viewModel.deviceUid,
+            onClose = onCloseApp,
+        )
+        viewModel.deviceMaintenance -> DeviceMaintenanceScreen(
+            message = viewModel.maintenanceMessage,
             onClose = onCloseApp,
         )
         !viewModel.storageGranted -> StorageAccessScreen(

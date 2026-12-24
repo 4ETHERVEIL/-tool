@@ -179,7 +179,7 @@ fun XenoraApp(
         AboutDialog(onDismiss = { showAbout = false })
     }
     val announcement = viewModel.announcement
-    if (!viewModel.deviceBlocked && announcement != null &&
+    if (!viewModel.deviceBlocked && !viewModel.deviceMaintenance && announcement != null &&
         !viewModel.showWelcome && !showAbout && !viewModel.showOptionsSheet &&
         !updateDialogVisible
     ) {

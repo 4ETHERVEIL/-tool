@@ -14,10 +14,16 @@ data class DeviceAnnouncement(
     val createdAt: String?,
 )
 
+data class DeviceMaintenance(
+    val active: Boolean,
+    val message: String,
+)
+
 data class DeviceHeartbeat(
     val blocked: Boolean,
     val blockedAt: String?,
     val announcement: DeviceAnnouncement?,
+    val maintenance: DeviceMaintenance,
 )
 
 /**
@@ -98,10 +104,16 @@ object DeviceControl {
                     )
                 }
             }
+            val maintenanceObj = json.optJSONObject("maintenance")
+            val maintenance = DeviceMaintenance(
+                active = maintenanceObj?.optBoolean("active", false) ?: false,
+                message = maintenanceObj?.optString("message").orEmpty().trim(),
+            )
             return DeviceHeartbeat(
                 blocked = blocked,
                 blockedAt = blockedAt,
                 announcement = announcement,
+                maintenance = maintenance,
             )
         } finally {
             connection.disconnect()

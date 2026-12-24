@@ -3,6 +3,7 @@
 
   const CONFIG_STORAGE_KEY = 'xenora_admin_supabase_config';
   const ONLINE_WINDOW_MS = 3 * 60 * 1000;
+  const DEFAULT_MAINTENANCE_MESSAGE = 'Xenora Tool sedang dalam maintenance. Silakan coba lagi beberapa saat lagi.';
 
   const $ = (id) => document.getElementById(id);
 
@@ -10,6 +11,8 @@
   let currentUser = null;
   let devices = [];
   let announcements = [];
+  let appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
+  let maintenanceDirty = false;
   let activeFilter = 'all';
   let searchQuery = '';
   let activeTab = 'devices';
@@ -310,10 +313,35 @@
     });
   }
 
+  function updateMaintenanceToggleText() {
+    const toggle = $('maintenanceToggle');
+    const text = $('maintenanceToggleText');
+    if (text && toggle) text.textContent = toggle.checked ? 'Aktif' : 'Nonaktif';
+  }
+
+  function renderMaintenance() {
+    const active = Boolean(appStatus && appStatus.maintenance);
+    const badge = $('maintenanceBadge');
+    if (badge) {
+      badge.textContent = active ? 'Maintenance aktif' : 'Nonaktif';
+      badge.className = `badge ${active ? 'warning' : 'offline'}`;
+    }
+    const card = $('maintenanceCard');
+    if (card) card.classList.toggle('active', active);
+    if (!maintenanceDirty) {
+      const toggle = $('maintenanceToggle');
+      const message = $('maintenanceMessage');
+      if (toggle) toggle.checked = active;
+      if (message) message.value = (appStatus && appStatus.message) || DEFAULT_MAINTENANCE_MESSAGE;
+      updateMaintenanceToggleText();
+    }
+  }
+
   function renderAll() {
     renderStats();
     renderDevices();
     renderAnnouncements();
+    renderMaintenance();
   }
 
   function openDeviceModal(device) {
@@ -395,19 +423,61 @@
   async function refreshData({ silent = false } = {}) {
     if (!db) return;
     try {
-      const [deviceResult, announcementResult] = await Promise.all([
+      const [deviceResult, announcementResult, statusResult] = await Promise.all([
         db.from('devices').select('*').order('last_seen', { ascending: false }),
         db.from('announcements').select('*').order('created_at', { ascending: false }),
+        db.from('app_status').select('*').eq('id', 1).maybeSingle(),
       ]);
       if (deviceResult.error) throw deviceResult.error;
       if (announcementResult.error) throw announcementResult.error;
+      if (statusResult.error) throw statusResult.error;
       devices = Array.isArray(deviceResult.data) ? deviceResult.data : [];
       announcements = Array.isArray(announcementResult.data) ? announcementResult.data : [];
+      appStatus = statusResult.data || {
+        maintenance: false,
+        message: DEFAULT_MAINTENANCE_MESSAGE,
+        updated_at: null,
+      };
       showError($('dataError'), '');
       renderAll();
       if (!silent) toast('Data diperbarui.');
     } catch (error) {
       showError($('dataError'), friendlyDataError(error));
+    }
+  }
+
+  async function handleMaintenanceSubmit(event) {
+    event.preventDefault();
+    if (!db) return;
+    const toggle = $('maintenanceToggle');
+    const messageInput = $('maintenanceMessage');
+    const active = Boolean(toggle && toggle.checked);
+    const message = ((messageInput && messageInput.value) || '').trim() || DEFAULT_MAINTENANCE_MESSAGE;
+    if (active) {
+      const ok = window.confirm('Aktifkan mode maintenance? Semua perangkat yang tidak diblokir akan menampilkan layar maintenance.');
+      if (!ok) return;
+    }
+    const button = $('maintenanceSaveBtn');
+    if (button) button.disabled = true;
+    try {
+      const { error } = await db.from('app_status').upsert(
+        {
+          id: 1,
+          maintenance: active,
+          message,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+      if (error) {
+        toast(friendlyDataError(error), true);
+        return;
+      }
+      maintenanceDirty = false;
+      toast(active ? 'Mode maintenance diaktifkan.' : 'Mode maintenance dinonaktifkan.');
+      await refreshData({ silent: true });
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
@@ -490,6 +560,8 @@
     currentUser = null;
     devices = [];
     announcements = [];
+    appStatus = { maintenance: false, message: DEFAULT_MAINTENANCE_MESSAGE, updated_at: null };
+    maintenanceDirty = false;
     setView('setupView');
     showError($('setupError'), '');
     const config = prefill || loadConfig();
@@ -501,6 +573,7 @@
 
   function showLogin() {
     stopPolling();
+    maintenanceDirty = false;
     setView('loginView');
     showError($('loginError'), '');
     $('loginPassword').value = '';
@@ -619,6 +692,15 @@
     });
 
     $('refreshBtn').addEventListener('click', () => refreshData());
+
+    $('maintenanceForm').addEventListener('submit', handleMaintenanceSubmit);
+    $('maintenanceToggle').addEventListener('change', () => {
+      maintenanceDirty = true;
+      updateMaintenanceToggleText();
+    });
+    $('maintenanceMessage').addEventListener('input', () => {
+      maintenanceDirty = true;
+    });
 
     $('announcementForm').addEventListener('submit', async (event) => {
       event.preventDefault();

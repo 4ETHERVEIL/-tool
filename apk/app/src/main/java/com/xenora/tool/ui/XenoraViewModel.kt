@@ -72,6 +72,10 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
     val deviceUid: String = DeviceIdentity.uid(application)
     var deviceBlocked by mutableStateOf(deviceStateStore.isBlocked())
         private set
+    var deviceMaintenance by mutableStateOf(deviceStateStore.isMaintenance())
+        private set
+    var maintenanceMessage by mutableStateOf(deviceStateStore.maintenanceMessage())
+        private set
     var announcement by mutableStateOf<DeviceAnnouncement?>(null)
         private set
 
@@ -452,11 +456,25 @@ class XenoraViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun applyHeartbeat(heartbeat: DeviceHeartbeat) {
         val wasBlocked = deviceBlocked
+        val wasMaintenance = deviceMaintenance
         deviceBlocked = heartbeat.blocked
         deviceStateStore.setBlocked(heartbeat.blocked)
-        if (heartbeat.blocked) {
+        val maintenance = heartbeat.maintenance
+        val resolvedMessage = maintenance.message
+            .trim()
+            .ifBlank { DeviceStateStore.DEFAULT_MAINTENANCE_MESSAGE }
+        deviceMaintenance = maintenance.active
+        maintenanceMessage = resolvedMessage
+        deviceStateStore.setMaintenance(maintenance.active, resolvedMessage)
+        val justEnteredBlocked = !wasBlocked && heartbeat.blocked
+        val justEnteredMaintenance = !wasMaintenance && maintenance.active
+        if ((justEnteredBlocked || justEnteredMaintenance) &&
+            taskState.phase == TaskPhase.RUNNING
+        ) {
+            cancelTask()
+        }
+        if (heartbeat.blocked || maintenance.active) {
             announcement = null
-            if (!wasBlocked && taskState.phase == TaskPhase.RUNNING) cancelTask()
             return
         }
         val latest = heartbeat.announcement

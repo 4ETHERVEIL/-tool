@@ -1,16 +1,16 @@
-# Xenora Tool 1.2.0
+# Xenora Tool 1.2.1
 
-> **Download APK:** unduh `xenora-tool-1.2.0-release.apk` (release bertanda tangan) di halaman **[Releases](../../releases/latest)**. APK yang sama juga tersedia sebagai artifact `xenora-tool-1.2.0-release-apk` di tab **Actions**.
+> **Download APK:** unduh `xenora-tool-1.2.1-release.apk` (release bertanda tangan) di halaman **[Releases](../../releases/latest)**. APK yang sama juga tersedia sebagai artifact `xenora-tool-1.2.1-release-apk` di tab **Actions**.
 
 Aplikasi Android **Xenora Tool** (`com.xenora.tool`) untuk mengelola PAK Tencent/PUBG-style dan Lua 5.3 sepenuhnya di perangkat:
 
 - **Studio** — tampilan awal menampilkan **video banner** (`res/raw/studio_video.mp4`) di atas **Choose a tool**, lalu **PAK Tool**, **Lua Tool**, **Workspace snapshot**, dan **Community**. Klik salah satu tool langsung membuka tampilan tool tersebut (PAK Tool: Unpack PAK & Repack PAK, Lua Tool: Decompile Lua & Compile Lua) tanpa menu tambahan, dengan **Guided flow** dan **Workspace snapshot** di bagian bawah; bagian Community tidak ditampilkan di dalam tampilan tool. Tombol speaker dan settings di header sudah dihapus; Settings tetap diakses lewat bottom navigation.
 - **Files** — workspace `ORIGINAL WORKSPACE` + browser dua panel untuk enam folder `/storage/emulated/0/XENORA/`.
 - **Settings** — diagnostik engine, activity record, preferensi pemrosesan, cek update manual, dan info versi.
-- **UID & kontrol perangkat** — setiap perangkat punya UID `xnr-XXXXX` (5 digit angka, dihitung dari `ANDROID_ID` sehingga tetap sama setelah clear data/reinstall) yang tampil di pojok kanan atas header dan terdaftar di admin panel. Aplikasi mengirim heartbeat ke Supabase saat dibuka dan tiap 60 detik; admin bisa memblokir/membuka blokir perangkat (layar blokir tidak dapat dilewati) dan mengirim pengumuman yang tampil sebagai dialog.
+- **UID & kontrol perangkat** — setiap perangkat punya UID `xnr-XXXXX` (5 digit angka, dihitung dari `ANDROID_ID` sehingga tetap sama setelah clear data/reinstall) yang tampil di pojok kanan atas header dan terdaftar di admin panel. Aplikasi mengirim heartbeat ke Supabase saat dibuka dan tiap 60 detik; admin bisa memblokir/membuka blokir perangkat (layar blokir tidak dapat dilewati), menyalakan mode maintenance global (layar maintenance tidak dapat dilewati), dan mengirim pengumuman yang tampil sebagai dialog.
 - **Proteksi anti-tamper** — APK yang diubah, di-resign dengan kunci lain, atau di-rename (package/applicationId berbeda) akan menolak berjalan dan menampilkan layar “APK ini telah dimodifikasi”. Kode Kotlin/Java diobfuscate dengan R8 (resource shrinking dimatikan agar video `res/raw` tidak terhapus); verifikasi tanda tangan dilakukan di Kotlin dan di native engine Rust (membaca APK Signing Block v2/v3).
 
-Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.2.0`.
+Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xenora Tool berada di folder **`apk/`**, sedangkan admin panel web (Supabase) berada di folder **`web/`**. APK dibangun otomatis di GitHub Actions (atau secara lokal) sebagai **release APK bertanda tangan keystore Xenora** dengan nama `app-release.apk`, `applicationId com.xenora.tool`, dan `versionName 1.2.1`.
 
 ---
 
@@ -25,6 +25,7 @@ Repo ini berisi **source code saja, bukan file APK**. Seluruh proyek Android Xen
 
 Fitur pendukung:
 
+- **Mode maintenance** — admin dapat menyalakan mode maintenance global dari panel web beserta pesan custom. Aplikasi menampilkan layar maintenance yang tidak dapat dilewati dan otomatis kembali normal setelah admin mematikannya; status maintenance di-cache sehingga tetap berlaku saat offline.
 - **Splash screen video** (`res/raw/splash_video.mp4`) diputar sekali layar penuh saat cold start dan tidak dapat dilewati (ketuk layar diabaikan, Back ditahan) sampai video selesai, lalu otomatis masuk ke aplikasi. Seluruh ikon (launcher, header, welcome dialog) memakai tanda **X** cyan dari ikon aplikasi di atas latar hitam polos (tanpa lingkaran).
 - **Gerbang akses storage** — setelah splash, pengguna wajib mengaktifkan akses storage lewat tombol **Review storage access**; tanpa izin tersebut menu utama tidak bisa dimasuki. Bagian akses storage di Settings sudah dihapus karena izin diaktifkan di awal.
 - **About & Community** — tombol Owner membuka `https://t.me/ZychoRex`, Community membuka `https://t.me/xenoradev`, dan About menampilkan daftar fitur rilis saat ini di dalam aplikasi.
@@ -93,7 +94,7 @@ web/                      Admin panel web (HTML/CSS/JS + Supabase)
 
 ### Admin panel web (tahap awal)
 
-Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, dan pengumuman. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel sudah terhubung ke project Supabase Xenora Tool (`web/config.js`, hanya berisi URL + anon public key) dan di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. APK versi 1.2.0 ke atas mengirim heartbeat ke RPC `device_heartbeat` saat dibuka/resume dan setiap 60 detik selama aplikasi di depan, sehingga perangkat muncul di panel dan bisa diblokir/diberi pengumuman.
+Folder `web/` berisi admin panel statis untuk memantau dan mengontrol perangkat Xenora Tool lewat Supabase: daftar perangkat, status online/offline, blokir/buka blokir, catatan admin, pengumuman, dan mode maintenance global. Skema database ada di `web/supabase/schema.sql`; panduan lengkap ada di [`web/README.md`](web/README.md). Panel sudah terhubung ke project Supabase Xenora Tool (`web/config.js`, hanya berisi URL + anon public key) dan di-deploy otomatis ke GitHub Pages di `https://4etherveil.github.io/-tool/` lewat `.github/workflows/pages.yml`. APK versi 1.2.1 ke atas mengirim heartbeat ke RPC `device_heartbeat` saat dibuka/resume dan setiap 60 detik selama aplikasi di depan, sehingga perangkat muncul di panel dan bisa diblokir, diberi pengumuman, atau dikenai mode maintenance global.
 
 ### Aturan pencocokan Repack
 
@@ -132,8 +133,8 @@ File yang cocok di-stage ke `<work>/edited/<key>` bersama salinan `manifest.json
    - memverifikasi signature APK dengan `apksigner` (DN `CN=XenoraDev` + SHA-256 sertifikat);
    - memverifikasi resource wajib ada di APK (`raw/splash_video`, `raw/studio_video`, `drawable/ic_xenora_x`, dan minimal 2 file `.mp4`);
    - memverifikasi APK yang sama dengan perintah native `verify --apk` (host build);
-   - mengunggah artifact **`xenora-tool-1.2.0-release-apk`** yang berisi `app-release.apk`;
-   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.2.0-release.apk`** di GitHub Release `v1.2.0` (`gh release upload --clobber`), memperbarui judul + keterangan rilis ringkas dari daftar `UPDATE_HIGHLIGHTS` di `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt`, dan memindahkan tag `v1.2.0` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
+   - mengunggah artifact **`xenora-tool-1.2.1-release-apk`** yang berisi `app-release.apk`;
+   - pada push ke `main`/`master` atau `workflow_dispatch`, otomatis mengganti asset **`xenora-tool-1.2.1-release.apk`** di GitHub Release `v1.2.1` (`gh release upload --clobber`), memperbarui judul + keterangan rilis ringkas dari daftar `UPDATE_HIGHLIGHTS` di `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt`, dan memindahkan tag `v1.2.1` ke commit terbaru. Jika release untuk versi tersebut belum ada, workflow membuatnya otomatis.
 5. Unduh artifact dari halaman run Actions, ekstrak, lalu install `app-release.apk` di perangkat Android 8.0+ (arm64) atau emulator x86_64. Karena memakai `applicationId` yang sama dengan build debug lama, uninstall dulu aplikasi versi debug jika signature-nya berbeda.
 
 > Binary `libxenora_engine.so` tidak di-commit (lihat `.gitignore`); selalu dihasilkan oleh workflow/`apk/scripts/build-engine.sh`. File keystore, `keystore.properties`, dan secret tidak pernah masuk repo.
@@ -171,7 +172,7 @@ Unit test JVM: `(cd apk && ./gradlew testDebugUnitTest)`.
 - **Link Owner / Community** — edit `apk/app/src/main/java/com/xenora/tool/core/AppLinks.kt` (`OWNER_URL = https://t.me/ZychoRex`, `COMMUNITY_URL = https://t.me/xenoradev`).
 - **Daftar fitur About & ringkasan update** — edit `apk/app/src/main/java/com/xenora/tool/core/ReleaseInfo.kt` (`FEATURES` untuk About, `UPDATE_HIGHLIGHTS` untuk ringkasan dialog update dan keterangan rilis GitHub yang singkat).
 - **Nama aplikasi** — `apk/app/src/main/res/values/strings.xml` (`app_name = Xenora Tool`).
-- **Versi** — `versionName = "1.2.0"` di `apk/app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
+- **Versi** — `versionName = "1.2.1"` di `apk/app/build.gradle.kts` (juga badge header dan kartu Settings membaca `BuildConfig.VERSION_NAME`).
 - **Package/applicationId** — `com.xenora.tool` di `apk/app/build.gradle.kts` dan `namespace`.
 
 ---

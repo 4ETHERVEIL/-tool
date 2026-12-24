@@ -374,6 +374,104 @@ textarea::placeholder {
   font-size: 10.5px;
 }
 
+.maintenance-card {
+  margin-bottom: 20px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.maintenance-card.active {
+  border-color: rgba(250, 204, 21, 0.42);
+  background: linear-gradient(180deg, rgba(34, 30, 12, 0.92), rgba(13, 17, 18, 0.96));
+}
+
+.maintenance-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.maintenance-head .muted {
+  margin-top: 6px;
+}
+
+.maintenance-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.switch-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch-track {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.switch-toggle input:checked + .switch-track {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.16);
+}
+
+.switch-toggle input:checked + .switch-track::after {
+  transform: translateX(18px);
+  background: var(--warning);
+}
+
+.switch-toggle input:focus-visible + .switch-track {
+  box-shadow: 0 0 0 3px rgba(86, 232, 226, 0.18);
+}
+
+.badge.warning {
+  border-color: rgba(250, 204, 21, 0.4);
+  background: rgba(250, 204, 21, 0.12);
+  color: var(--warning);
+}
+
+@media (max-width: 560px) {
+  .maintenance-head {
+    flex-direction: column;
+  }
+}
+
 .tabs {
   display: flex;
   gap: 8px;

@@ -7,9 +7,9 @@ package com.xenora.tool.core
  */
 object ReleaseInfo {
     val UPDATE_HIGHLIGHTS: List<String> = listOf(
-        "UID perangkat xnr-XXXXX tampil di header dan panel admin",
-        "Kontrol perangkat: heartbeat ke server, blokir/buka blokir, dan pengumuman",
-        "Layar blokir tidak dapat dilewati sampai admin membuka blokir",
+        "Mode maintenance global dari admin panel",
+        "Layar maintenance tidak dapat dilewati dan cek status otomatis",
+        "Status maintenance tetap berlaku walau aplikasi offline",
         "Proteksi anti-tamper dan obfuscation R8 tetap aktif",
     )
 
@@ -31,6 +31,7 @@ object ReleaseInfo {
         "About & Community: Owner t.me/ZychoRex, Community t.me/xenoradev",
         "UID perangkat xnr-XXXXX (5 digit, stabil setelah reinstall/clear data) tampil di pojok kanan atas header dan terdaftar di panel admin",
         "Kontrol perangkat lewat server: heartbeat otomatis, blokir/buka blokir, dan dialog pengumuman dari admin",
+        "Mode maintenance global dari panel admin: layar maintenance tidak dapat dilewati dan otomatis terbuka kembali setelah admin mematikannya",
         "Pemrosesan file tetap di perangkat; internet hanya dipakai untuk cek update, unduh APK, dan heartbeat kontrol perangkat",
     )
 }
